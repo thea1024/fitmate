@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 300">
+<defs>
+<radialGradient id="cream" cx=".34" cy=".25" r=".78"><stop stop-color="#fffef9"/><stop offset=".62" stop-color="#fdf2df"/><stop offset="1" stop-color="#dbbca2"/></radialGradient>
+<radialGradient id="blush"><stop stop-color="#ed9da7"/><stop offset="1" stop-color="#efb7bb" stop-opacity=".35"/></radialGradient>
+<radialGradient id="sh"><stop stop-color="#a56f61" stop-opacity=".35"/><stop offset="1" stop-color="#a56f61" stop-opacity="0"/></radialGradient>
+</defs>
+<ellipse cx="140" cy="273" rx="112" ry="19" fill="url(#sh)"/>
+<g transform="rotate(-17 106 101)"><ellipse cx="106" cy="72" rx="25" ry="60" fill="url(#cream)"/><ellipse cx="106" cy="69" rx="12" ry="43" fill="#efb2bd"/></g>
+<g transform="rotate(15 175 101)"><ellipse cx="175" cy="66" rx="25" ry="58" fill="url(#cream)"/><ellipse cx="175" cy="64" rx="12" ry="42" fill="#efb2bd"/></g>
+<ellipse cx="141" cy="214" rx="69" ry="58" fill="url(#cream)"/><ellipse cx="141" cy="225" rx="42" ry="37" fill="#fff7e9"/>
+<ellipse cx="96" cy="252" rx="30" ry="18" fill="url(#cream)"/><ellipse cx="183" cy="252" rx="30" ry="18" fill="url(#cream)"/>
+<ellipse cx="103" cy="208" rx="19" ry="28" transform="rotate(-25 103 208)" fill="url(#cream)"/><ellipse cx="178" cy="208" rx="19" ry="28" transform="rotate(25 178 208)" fill="url(#cream)"/>
+<ellipse cx="140" cy="145" rx="80" ry="62" fill="url(#cream)"/>
+<ellipse cx="90" cy="161" rx="16" ry="9" fill="url(#blush)"/><ellipse cx="190" cy="161" rx="16" ry="9" fill="url(#blush)"/>
+<g fill="#4c3a40"><ellipse cx="106" cy="143" rx="9" ry="12"/><ellipse cx="174" cy="143" rx="9" ry="12"/></g>
+<g fill="white"><circle cx="103" cy="139" r="3.1"/><circle cx="171" cy="139" r="3.1"/></g>
+<path d="M140 160v5m0 0q-5 8-11 3m11-3q5 8 11 3" fill="none" stroke="#ae7580" stroke-width="2" stroke-linecap="round"/>
+<path d="M133 156q7-4 14 0-1 7-7 7t-7-7" fill="#d68396"/>
+</svg>

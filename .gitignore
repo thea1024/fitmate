@@ -1,0 +1,51 @@
+# Dependencies, downloaded runtimes and caches
+node_modules/
+/.tools/
+.npm-cache/
+.cache/
+.turbo/
+.eslintcache
+
+# Build outputs, coverage and generated types
+/.next/
+/out/
+/dist/
+/build/
+/coverage/
+/.vercel/
+/playwright-report/
+/test-results/
+*.tsbuildinfo
+/next-env.d.ts
+
+# Environment and local credentials (only the blank root template is shared)
+.env*
+!/.env.example
+.npmrc
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa
+id_ed25519
+*.local
+
+# Private data, local exports, browser sessions and diagnostics
+/.local/
+/local-data/
+/uploads/
+/exports/
+/backups/
+/browser-profile/
+/playwright/.auth/
+*.sqlite*
+*.db
+*.db-*
+*.har
+*.log
+
+# Editor and operating system files
+/.vscode/
+/.idea/
+.DS_Store
+Thumbs.db
