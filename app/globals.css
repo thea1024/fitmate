@@ -14,3 +14,10 @@
 @media(min-width:560px){.mini-reaction{width:210px;right:max(26px,calc((100vw - 1120px)/2));bottom:28px}.mini-reaction .stage{height:177px}}
 html{scroll-padding-bottom:95px}
 .spin{animation:spin 1s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}.toast,.mini-reaction{animation:toast-in .2s ease-out}@keyframes toast-in{from{opacity:0}to{opacity:1}}
+input[type="date"]::-webkit-calendar-picker-indicator {
+    cursor: pointer;
+    opacity: 0.6;
+}
+input[type="date"]:focus {
+    outline: none;
+}

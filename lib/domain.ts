@@ -50,7 +50,7 @@ export function putFood(save:Save,input:FoodInput,stamp:Stamp,id?:string):Mutati
   if(error)return {error};
   const prev=id?save.foods.find(r=>r.id===id):undefined;
   if(id&&!prev)return {error:'找不到这条饮食记录，请刷新后再试。'};
-  const value:Food={id:stamp.id,day:stamp.day,at:stamp.at,name:input.name.trim(),meal:input.meal,kcal:input.kcal,nutrition:readNutrition(input.nutrition),estimated:input.estimated===true};
+  const value: Food = { id: stamp.id, day: stamp.day, at: stamp.at, ...input };
   if(prev)return {save:{...save,foods:save.foods.map(r=>r.id===id?{...value,id:prev.id,day:prev.day,at:prev.at}:r)},gained:0,leveled:false};
   if(save.foods.some(f=>f.day===value.day&&f.name===value.name&&f.meal===value.meal&&f.kcal===value.kcal&&Math.abs(value.at-f.at)<1500))return {error:'刚刚已保存相同的一餐。'};
   return award({...save,foods:[...save.foods,value],sleeping:false},'food',stamp.day,stamp.at);

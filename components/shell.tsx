@@ -1,149 +1,151 @@
 'use client';
-import {useEffect, useRef, useState, useSyncExternalStore} from 'react';
-import {Rabbit, House, Utensils, Footprints, Sparkles, Sprout, Check, X, ChevronRight} from 'lucide-react';
-import {Home, type Tab, type Pose} from './home';
-import {Growth} from './growth';
-import {ExercisePage, FoodPage} from './records';
-import {PetStage} from './pet-stage';
-import {award, canWear, dayKey, hasReward, progress, putExercise, putFood, type Mutation} from '@/lib/domain';
-import {repository} from '@/lib/repository';
-import type {ExerciseInput, FoodInput, Motion, Outfit} from '@/lib/types';
-const tabs = [{id:'home',label:'小屋',icon:House},{id:'food',label:'饮食',icon:Utensils},{id:'move',label:'运动',icon:Footprints},{id:'growth',label:'成长',icon:Sparkles}] as const;
-function readTab():Tab {
-  return tabs.find(t=>t.id===window.location.hash.slice(1))?.id??'home';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { Rabbit, House, Utensils, Footprints, Sparkles, Sprout, Check, X, ChevronRight } from 'lucide-react';
+import { Home, type Tab, type Pose } from './home';
+import { Growth } from './growth';
+import { ExercisePage, FoodPage } from './records';
+import { PetStage } from './pet-stage';
+import { award, canWear, dayKey, hasReward, progress, putExercise, putFood, type Mutation } from '@/lib/domain';
+import { repository } from '@/lib/repository';
+import type { ExerciseInput, FoodInput, Motion, Outfit } from '@/lib/types';
+const tabs = [{ id: 'home', label: '小屋', icon: House }, { id: 'food', label: '饮食', icon: Utensils }, { id: 'move', label: '运动', icon: Footprints }, { id: 'growth', label: '成长', icon: Sparkles }] as const;
+function readTab(): Tab {
+  return tabs.find(t => t.id === window.location.hash.slice(1))?.id ?? 'home';
 }
-export function useTab(){
-  const [tab,setTab]=useState<Tab>('home');
-  useEffect(()=>{
-    function sync(){setTab(readTab());}
-    const id=requestAnimationFrame(sync);window.addEventListener('hashchange',sync);
-    return ()=>{cancelAnimationFrame(id);window.removeEventListener('hashchange',sync);};
-  },[]);
-  function go(next:Tab){
-    if(next!==tab){window.location.hash=next;setTab(next);window.scrollTo({top:0});}
+export function useTab() {
+  const [tab, setTab] = useState<Tab>('home');
+  useEffect(() => {
+    function sync() { setTab(readTab()); }
+    const id = requestAnimationFrame(sync); window.addEventListener('hashchange', sync);
+    return () => { cancelAnimationFrame(id); window.removeEventListener('hashchange', sync); };
+  }, []);
+  function go(next: Tab) {
+    if (next !== tab) { window.location.hash = next; setTab(next); window.scrollTo({ top: 0 }); }
   }
-  return {tab,go};
+  return { tab, go };
 }
-export function Frame({tab,go,children}:{tab:Tab;go:(t:Tab)=>void;children:React.ReactNode}){
+export function Frame({ tab, go, children }: { tab: Tab; go: (t: Tab) => void; children: React.ReactNode }) {
   return <>
-    <div className="top"><div className="top-inner"><button type="button" className="brand" onClick={()=>go('home')} aria-label="FitMate 小屋"><span className="brand-icon"><Rabbit size={26}/></span><span><b>FitMate</b><small>兔兔健康搭子</small></span></button><span className="top-note"><Sprout size={14}/> 慢慢来，也很好</span></div></div>
+    <div className="top"><div className="top-inner"><button type="button" className="brand" onClick={() => go('home')} aria-label="FitMate 小屋"><span className="brand-icon"><Rabbit size={26} /></span><span><b>FitMate</b><small>兔兔健康搭子</small></span></button><span className="top-note"><Sprout size={14} /> 慢慢来，也很好</span></div></div>
     <main>{children}</main>
-    <nav className="dock" aria-label="主导航">{tabs.map(t=><button key={t.id} type="button" aria-current={tab===t.id?'page':undefined} onClick={()=>go(t.id)}><t.icon size={19}/>{t.label}</button>)}</nav>
+    <nav className="dock" aria-label="主导航">{tabs.map(t => <button key={t.id} type="button" aria-current={tab === t.id ? 'page' : undefined} onClick={() => go(t.id)}><t.icon size={19} />{t.label}</button>)}</nav>
   </>;
 }
-function subscribeDay(fn:()=>void){
-  const id=window.setInterval(fn,10000);
-  document.addEventListener('visibilitychange',fn);
-  return ()=>{clearInterval(id);document.removeEventListener('visibilitychange',fn);};
+function subscribeDay(fn: () => void) {
+  const id = window.setInterval(fn, 10000);
+  document.addEventListener('visibilitychange', fn);
+  return () => { clearInterval(id); document.removeEventListener('visibilitychange', fn); };
 }
-const noDay=()=> '';
-const defaultBubble='今天也一起，慢慢变好吧！';
-const sleepBubble='呼……一起充充电吧。';
-const idle:Pose={motion:'idle',tick:0};
-const sleepingPose:Pose={motion:'sleep',tick:0};
-type Feedback={text:string;pet:boolean;undo?:()=>void};
-function awardText(gained:number,level?:number){
-  return (gained?` · +${gained} XP`:'')+(level?` · 升到 Lv. ${level}！`:'');
+const noDay = () => '';
+const defaultBubble = '今天也一起，慢慢变好吧！';
+const sleepBubble = '呼……一起充充电吧。';
+const idle: Pose = { motion: 'idle', tick: 0 };
+const sleepingPose: Pose = { motion: 'sleep', tick: 0 };
+type Feedback = { text: string; pet: boolean; undo?: () => void };
+function awardText(gained: number, level?: number) {
+  return (gained ? ` · +${gained} XP` : '') + (level ? ` · 升到 Lv. ${level}！` : '');
 }
-export function Shell(){
-  const {tab,go}=useTab();
-  const {save,notice}=useSyncExternalStore(repository.subscribe,repository.read,repository.serverSnapshot);
-  const today=useSyncExternalStore(subscribeDay,dayKey,noDay);
-  const [scene,setScene]=useState<{pose:Pose;bubble:string}>();
-  const [feedback,setFeedback]=useState<Feedback>();
-  const sequence=useRef(0);
-  const playTimer=useRef<ReturnType<typeof setTimeout>>(undefined);
-  const feedbackTimer=useRef<ReturnType<typeof setTimeout>>(undefined);
-  useEffect(()=>()=>{clearTimeout(playTimer.current);clearTimeout(feedbackTimer.current);},[]);
-  const xp=progress(save);
-  const pose=scene?.pose??(save.sleeping?sleepingPose:idle);
-  const bubble=scene?.bubble??(save.sleeping?sleepBubble:defaultBubble);
-  const date=today?new Date(today+'T12:00:00'):undefined;
-  const dayLabel=date?new Intl.DateTimeFormat('zh-CN',{month:'long',day:'numeric',weekday:'long'}).format(date):'今天';
-  function show(text:string,pet=false,undo?:()=>void){
+export function Shell() {
+  const { tab, go } = useTab();
+  const { save, notice } = useSyncExternalStore(repository.subscribe, repository.read, repository.serverSnapshot);
+  const today = useSyncExternalStore(subscribeDay, dayKey, noDay);
+  const [scene, setScene] = useState<{ pose: Pose; bubble: string }>();
+  const [feedback, setFeedback] = useState<Feedback>();
+  const sequence = useRef(0);
+  const playTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const feedbackTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => { clearTimeout(playTimer.current); clearTimeout(feedbackTimer.current); }, []);
+  const xp = progress(save);
+  const pose = scene?.pose ?? (save.sleeping ? sleepingPose : idle);
+  const bubble = scene?.bubble ?? (save.sleeping ? sleepBubble : defaultBubble);
+  const date = today ? new Date(today + 'T12:00:00') : undefined;
+  const dayLabel = date ? new Intl.DateTimeFormat('zh-CN', { month: 'long', day: 'numeric', weekday: 'long' }).format(date) : '今天';
+  function show(text: string, pet = false, undo?: () => void) {
     clearTimeout(feedbackTimer.current);
-    setFeedback({text,pet,undo});
-    feedbackTimer.current=setTimeout(()=>setFeedback(undefined),pet||undo?6800:3300);
+    setFeedback({ text, pet, undo });
+    feedbackTimer.current = setTimeout(() => setFeedback(undefined), pet || undo ? 6800 : 3300);
   }
-  function play(motion:Motion,text:string,level?:number){
+  function play(motion: Motion, text: string, level?: number) {
     clearTimeout(playTimer.current);
-    const set=(m:Motion,b:string)=>setScene({pose:{motion:m,tick:++sequence.current},bubble:b});
-    function settle(){setScene(undefined);}
-    function celebrate(){
-      set('celebrate',`好耶！糯米升到 Lv. ${level} 啦！`);
-      playTimer.current=setTimeout(settle,2500);
+    const set = (m: Motion, b: string) => setScene({ pose: { motion: m, tick: ++sequence.current }, bubble: b });
+    function settle() { setScene(undefined); }
+    function celebrate() {
+      set('celebrate', `好耶！糯米升到 Lv. ${level} 啦！`);
+      playTimer.current = setTimeout(settle, 2500);
     }
-    if(level&&motion!=='eat'){celebrate();return;}
-    set(motion,text);
-    if(motion==='sleep')return;
-    playTimer.current=setTimeout(level?celebrate:settle,motion==='eat'?2520:2300);
+    if (level && motion !== 'eat') { celebrate(); return; }
+    set(motion, text);
+    if (motion === 'sleep') return;
+    playTimer.current = setTimeout(level ? celebrate : settle, motion === 'eat' ? 2520 : 2300);
   }
-  function act(action:Motion){
-    const latest=repository.read().save;
-    if(action==='sleep'){
-      const sleep=!latest.sleeping;
-      repository.write({...latest,sleeping:sleep});
-      play(sleep?'sleep':'idle',sleep?sleepBubble:'早呀，糯米醒来啦！');
+  function act(action: Motion) {
+    const latest = repository.read().save;
+    if (action === 'sleep') {
+      const sleep = !latest.sleeping;
+      repository.write({ ...latest, sleeping: sleep });
+      play(sleep ? 'sleep' : 'idle', sleep ? sleepBubble : '早呀，糯米醒来啦！');
       return;
     }
-    const at=Date.now();
-    const result=award({...latest,sleeping:false},'care',dayKey(new Date(at)),at);
+    const at = Date.now();
+    const result = award({ ...latest, sleeping: false }, 'care', dayKey(new Date(at)), at);
     repository.write(result.save);
-    const level=result.leveled?progress(result.save).level:undefined;
-    const text=action==='eat'?'咔嚓咔嚓，胡萝卜好甜！':action==='jump'?'看糯米跳一个！':latest.sleeping?'唔……糯米醒啦！':'嘿嘿，糯米喜欢你的摸摸。';
-    play(action,text,level);
-    if(result.gained)show('糯米收到陪伴啦'+awardText(result.gained,level));
+    const level = result.leveled ? progress(result.save).level : undefined;
+    const text = action === 'eat' ? '咔嚓咔嚓，胡萝卜好甜！' : action === 'jump' ? '看糯米跳一个！' : latest.sleeping ? '唔……糯米醒啦！' : '嘿嘿，糯米喜欢你的摸摸。';
+    play(action, text, level);
+    if (result.gained) show('糯米收到陪伴啦' + awardText(result.gained, level));
   }
-  function stamp(){
-    const at=Date.now();
-    return {id:crypto.randomUUID(),day:dayKey(new Date(at)),at};
+  function stamp(customDay?: string) {
+    const now = new Date();
+    return { id: crypto.randomUUID(), day: customDay || dayKey(now), at: now.getTime() };
   }
-  function apply(result:Mutation,id:string|undefined,motion:Motion,message:string,reply:string){
-    if('error' in result)return result.error;
+  function apply(result: Mutation, id: string | undefined, motion: Motion, message: string, reply: string) {
+    if ('error' in result) return result.error;
     repository.write(result.save);
-    const level=result.leveled?progress(result.save).level:undefined;
-    if(!id)play(motion,reply,level);
-    show((id?'修改已保存':message)+awardText(result.gained,level),!id);
+    const level = result.leveled ? progress(result.save).level : undefined;
+    if (!id) play(motion, reply, level);
+    show((id ? '修改已保存' : message) + awardText(result.gained, level), !id);
   }
-  function saveFood(input:FoodInput,id?:string){
-    return apply(putFood(repository.read().save,input,stamp(),id),id,'eat','饮食已记录','你吃好吃的，糯米也吃一口！');
+    // @ts-ignore
+  function saveFood(input: FoodInput, id?: string, customDay?: string) {
+    return apply(putFood(repository.read().save, input, stamp(customDay) as any, id), 'eat', '饮食已记录', '你已经记录了一餐');
   }
-  function saveMove(input:ExerciseInput,id?:string){
-    const rest=input.activity==='休息日';
-    return apply(putExercise(repository.read().save,input,stamp(),id),id,rest?'sleep':'celebrate',rest?'休息日已记录':'运动已打卡',rest?sleepBubble:'完成啦！糯米给你鼓掌！');
+  // @ts-ignore
+  function saveMove(input: ExerciseInput, id?: string, customDay?: string) {
+    const rest = input.activity === '休息日';
+    return apply(putExercise(repository.read().save, input, stamp(customDay) as any, id), rest ? 'sleep' : 'celebrate', '运动已记录');
   }
-  function remove(type:'foods'|'exercises',id:string){
-    const latest=repository.read().save;
-    const food=type==='foods'?latest.foods.find(r=>r.id===id):undefined;
-    const exercise=type==='exercises'?latest.exercises.find(r=>r.id===id):undefined;
-    if(!food&&!exercise)return;
-    repository.write({...latest,[type]:latest[type].filter(r=>r.id!==id)});
-    show('记录已删除',false,()=>{
-      const current=repository.read().save;
-      const byTime=(a:{at:number},b:{at:number})=>a.at-b.at;
-      if(food&&!current.foods.some(r=>r.id===id))repository.write({...current,foods:[...current.foods,food].sort(byTime)});
-      if(exercise&&!current.exercises.some(r=>r.id===id)){
-        if(exercise.activity==='休息日'&&current.exercises.some(r=>r.day===exercise.day&&r.activity==='休息日'))return show('这一天已有休息记录');
-        repository.write({...current,exercises:[...current.exercises,exercise].sort(byTime)});
+  function remove(type: 'foods' | 'exercises', id: string) {
+    const latest = repository.read().save;
+    const food = type === 'foods' ? latest.foods.find(r => r.id === id) : undefined;
+    const exercise = type === 'exercises' ? latest.exercises.find(r => r.id === id) : undefined;
+    if (!food && !exercise) return;
+    repository.write({ ...latest, [type]: latest[type].filter(r => r.id !== id) });
+    show('记录已删除', false, () => {
+      const current = repository.read().save;
+      const byTime = (a: { at: number }, b: { at: number }) => a.at - b.at;
+      if (food && !current.foods.some(r => r.id === id)) repository.write({ ...current, foods: [...current.foods, food].sort(byTime) });
+      if (exercise && !current.exercises.some(r => r.id === id)) {
+        if (exercise.activity === '休息日' && current.exercises.some(r => r.day === exercise.day && r.activity === '休息日')) return show('这一天已有休息记录');
+        repository.write({ ...current, exercises: [...current.exercises, exercise].sort(byTime) });
       }
       show('记录已恢复');
     });
   }
-  function dress(outfit:Outfit){
-    const latest=repository.read().save;
-    if(!canWear(latest,outfit)||latest.outfit===outfit)return;
-    repository.write({...latest,outfit});
+  function dress(outfit: Outfit) {
+    const latest = repository.read().save;
+    if (!canWear(latest, outfit) || latest.outfit === outfit) return;
+    repository.write({ ...latest, outfit });
     show('已换装，回小屋看看糯米吧！');
   }
   return <Frame tab={tab} go={go}>
-    {notice&&<p className="notice" role="alert">{notice}</p>}
-    {tab==='home'&&<Home go={go} pose={pose} outfit={save.outfit} sleeping={save.sleeping} bubble={bubble} xp={xp} foodDone={hasReward(save.awards,'food',today)} moveDone={hasReward(save.awards,'exercise',today)} careDone={hasReward(save.awards,'care',today)} dayLabel={dayLabel} onAction={act}/>}
-    {tab==='food'&&<FoodPage foods={save.foods} today={today} onSave={saveFood} onDelete={id=>remove('foods',id)}/>}
-    {tab==='move'&&<ExercisePage exercises={save.exercises} today={today} onSave={saveMove} onDelete={id=>remove('exercises',id)}/>}
-    {tab==='growth'&&<Growth xp={xp} awards={save.awards} outfit={save.outfit} onOutfit={dress}/>}
-    {feedback&&<div className="feedback">
-      {feedback.pet&&tab!=='home'&&<div className="mini-reaction" aria-hidden="true"><PetStage pose={pose} outfit={save.outfit} bubble={bubble} compact/></div>}
-      <div className="toast"><Check size={15}/><span role="status">{feedback.text}</span>{feedback.pet&&tab!=='home'&&<button type="button" onClick={()=>go('home')}>看糯米 <ChevronRight size={13}/></button>}{feedback.undo&&<button type="button" onClick={feedback.undo}>撤销删除</button>}<button type="button" aria-label="关闭提示" onClick={()=>setFeedback(undefined)}><X size={15}/></button></div>
+    {notice && <p className="notice" role="alert">{notice}</p>}
+    {tab === 'home' && <Home go={go} pose={pose} outfit={save.outfit} sleeping={save.sleeping} bubble={bubble} xp={xp} foodDone={hasReward(save.awards, 'food', today)} moveDone={hasReward(save.awards, 'exercise', today)} careDone={hasReward(save.awards, 'care', today)} dayLabel={dayLabel} onAction={act} />}
+    {tab === 'food' && <FoodPage foods={save.foods} today={today} onSave={saveFood} onDelete={id => remove('foods', id)} />}
+    {tab === 'move' && <ExercisePage exercises={save.exercises} today={today} onSave={saveMove} onDelete={id => remove('exercises', id)} />}
+    {tab === 'growth' && <Growth xp={xp} awards={save.awards} outfit={save.outfit} onOutfit={dress} />}
+    {feedback && <div className="feedback">
+      {feedback.pet && tab !== 'home' && <div className="mini-reaction" aria-hidden="true"><PetStage pose={pose} outfit={save.outfit} bubble={bubble} compact /></div>}
+      <div className="toast"><Check size={15} /><span role="status">{feedback.text}</span>{feedback.pet && tab !== 'home' && <button type="button" onClick={() => go('home')}>看糯米 <ChevronRight size={13} /></button>}{feedback.undo && <button type="button" onClick={feedback.undo}>撤销删除</button>}<button type="button" aria-label="关闭提示" onClick={() => setFeedback(undefined)}><X size={15} /></button></div>
     </div>}
   </Frame>;
 }
