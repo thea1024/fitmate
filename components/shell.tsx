@@ -110,7 +110,6 @@ export function Shell() {
     playTimer.current = setTimeout(level ? celebrate : settle, motion === 'eat' ? 2520 : 2300);
   }
 
-  // 👇 完美版 act 函数，移除借动作逻辑
   function act(action: Motion) {
     const latest = repository.read().save;
     if (action === 'sleep') {
@@ -136,7 +135,6 @@ export function Shell() {
     };
     const text = textMap[action] || '糯米很开心！';
     
-    // 👇 直接传 action
     play(action, text, level); 
     if (result.gained) show('糯米收到陪伴啦' + awardText(result.gained, level));
   }
@@ -154,13 +152,15 @@ export function Shell() {
     show((id ? '修改已保存' : message) + awardText(result.gained, level), !id);
   }
 
+  // 👇 核心修复：补全了 id 参数，并补齐了 5 个参数
   function saveFood(input: FoodInput, id?: string, customDay?: string) {
-    return apply(putFood(repository.read().save, input, stamp(customDay) as any, id), 'eat', '饮食已记录', '你已经记录了一餐');
+    return apply(putFood(repository.read().save, input, stamp(customDay) as any, id), id, 'eat', '饮食已记录', '你已经记录了一餐');
   }
   
+  // 👇 核心修复：补全了 id 参数，并补齐了 5 个参数
   function saveMove(input: ExerciseInput, id?: string, customDay?: string) {
     const rest = input.activity === '休息日';
-    return apply(putExercise(repository.read().save, input, stamp(customDay) as any, id), rest ? 'sleep' : 'celebrate', '运动已记录');
+    return apply(putExercise(repository.read().save, input, stamp(customDay) as any, id), id, rest ? 'sleep' : 'celebrate', '运动已记录', '你已经记录了一次运动');
   }
 
   function remove(type: 'foods' | 'exercises', id: string) {
@@ -192,7 +192,6 @@ export function Shell() {
     <Frame tab={tab} go={go}>
       {notice && <p className="notice" role="alert">{notice}</p>}
       
-      {/* 👇 注意这里：给 Home 传入了完整的 save 数据 */}
       {tab === 'home' && <Home go={go} pose={pose} outfit={save.outfit} sleeping={save.sleeping} bubble={bubble} xp={xp} foodDone={hasReward(save.awards, 'food', today)} moveDone={hasReward(save.awards, 'exercise', today)} careDone={hasReward(save.awards, 'care', today)} dayLabel={dayLabel} onAction={act} save={save} />}
       
       {tab === 'food' && <FoodPage foods={save.foods} today={today} onSave={saveFood} onDelete={id => remove('foods', id)} />}
