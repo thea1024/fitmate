@@ -1,6 +1,35 @@
 {
-  "name":"fitmate","version":"0.1.0","private":true,"engines":{"node":">=22"},
-  "scripts":{"dev":"next dev --hostname 127.0.0.1","start":"next start --hostname 127.0.0.1","build":"next build","lint":"eslint .","typecheck":"next typegen && tsc --noEmit","test":"node --import tsx --test tests/*.test.ts"},
-  "dependencies":{"next":"~16.2.0","react":"~19.2.0","react-dom":"~19.2.0","three":"~0.180.0","@react-three/fiber":"^9.4.0","lucide-react":"^0.468.0"},
-  "devDependencies":{"@types/node":"^24.0.0","@types/react":"^19.2.0","@types/react-dom":"^19.2.0","@types/three":"~0.180.0","eslint":"^9.0.0","eslint-config-next":"~16.2.0","typescript":"~5.9.0","tsx":"^4.20.0"}
+  "name": "fitmate",
+  "version": "0.1.0",
+  "private": true,
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "next dev --hostname 127.0.0.1",
+    "start": "next start --hostname 127.0.0.1",
+    "build": "next build",
+    "lint": "eslint .",
+    "typecheck": "next typegen && tsc --noEmit",
+    "test": "node --import tsx --test tests/*.test.ts"
+  },
+  "dependencies": {
+    "@react-three/fiber": "^9.4.0",
+    "html2canvas": "^1.4.1",
+    "lucide-react": "^0.468.0",
+    "next": "~16.2.0",
+    "react": "~19.2.0",
+    "react-dom": "~19.2.0",
+    "three": "~0.180.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "@types/three": "~0.180.0",
+    "eslint": "^9.0.0",
+    "eslint-config-next": "~16.2.0",
+    "tsx": "^4.20.0",
+    "typescript": "~5.9.0"
+  }
 }
