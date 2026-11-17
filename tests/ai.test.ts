@@ -20,18 +20,18 @@ test('plan and nutrition share server configuration and diagnose missing or reje
     if (original[i] === undefined) delete process.env[name];
     else process.env[name] = original[i];
   }));
-  process.env.FITMATE_VISION_BASE_URL = 'https://open.bigmodel.cn/api/paas/v4/';
-  process.env.FITMATE_VISION_MODEL = 'glm-4.6v-flash';
+  process.env.FITMATE_VISION_BASE_URL = 'https://api.siliconflow.cn/v1/';
+  process.env.FITMATE_VISION_MODEL = 'Qwen/Qwen3-VL-8B-Instruct';
   delete process.env.FITMATE_VISION_API_KEY;
   const request = t.mock.method(globalThis,'fetch',async (url:URL, init:RequestInit) => {
     const payload = JSON.parse(String(init.body));
-    assert.equal(String(url),'https://open.bigmodel.cn/api/paas/v4/chat/completions');
+    assert.equal(String(url),'https://api.siliconflow.cn/v1/chat/completions');
     assert.equal(new Headers(init.headers).get('Authorization'),'Bearer local-test-key');
-    assert.equal(payload.model,'glm-4.6v-flash');
-    assert.equal(payload.thinking.type,'disabled');
+    assert.equal(payload.model,'Qwen/Qwen3-VL-8B-Instruct');
+    assert.equal(payload.thinking,undefined);
     const message = payload.messages.at(-1);
     if (Array.isArray(message.content)) {
-      assert.equal(message.content[1].image_url.url, screenshot.split(',')[1]);
+      assert.equal(message.content[1].image_url.url, screenshot);
       if (message.content[0].text.includes('器械')) {
         assert.match(message.content[0].text,/chest_6=坐姿推胸机/);
         return Response.json({choices:[{message:{content:'{"name":" 坐姿推胸器 ","exerciseIds":["chest_6","invalid","chest_6"]}'}}]});

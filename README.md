@@ -31,9 +31,9 @@ npm run dev
 
 课表识别、食物照片识别、热量估算和聊天共用一套服务端配置。`.env.local` 被 Git 忽略，拉取代码只会得到模板。团队成员可各自配置自己的密钥，部署环境则在对应平台配置。
 
-1. 如果项目根目录还没有 `.env.local`，运行 `cp .env.example .env.local`。模板已填好智谱的接口地址和免费图文模型 `glm-4.6v-flash`。模型支持文本、图片输入，课表识别和聊天可共用。[智谱模型文档](https://docs.bigmodel.cn/cn/guide/models/free/glm-4.6v-flash)
-2. 在智谱控制台创建「模型标准 API」类型的密钥，填到 `.env.local` 的 `FITMATE_VISION_API_KEY=` 后面。密钥只保存在服务端配置。[智谱密钥管理](https://bigmodel.cn/usercenter/proj-mgmt/apikeys)
-3. 重启 `npm run dev`，刷新「计划」或「饮食」页。页面能检查配置是否齐全，首次实际请求才能验证密钥权限和模型可用性。
+1. 如果项目根目录还没有 `.env.local`，运行 `cp .env.example .env.local`。模板填的是硅基流动（SiliconFlow）的接口地址 `https://api.siliconflow.cn/v1` 和图文模型 `Qwen/Qwen3-VL-8B-Instruct`，文本、图片输入共用一套配置。
+2. 在[硅基流动控制台](https://cloud.siliconflow.cn/)创建 API 密钥，填到 `.env.local` 的 `FITMATE_VISION_API_KEY=` 后面。密钥只保存在服务端。**视觉模型按量计费，账户需有余额**（少量即可，例如 10 元可演示很多次）；智谱 `glm-4.6v-flash` 虽免费，但高峰期常年限流（错误码 1305），不推荐演示使用。
+3. 重启 `npm run dev`，刷新「计划」或「饮食」页。页面能检查配置是否齐全。可运行 `bash verify-api.sh` 一键自检密钥、模型和视觉识别是否打通。
 
 需要换供应商时，将 `FITMATE_VISION_BASE_URL` 和 `FITMATE_VISION_MODEL` 一起换为对应的 Chat Completions 兼容地址与视觉模型。远程服务须使用 HTTPS。本机 Ollama 等环回地址可留空密钥。
 
