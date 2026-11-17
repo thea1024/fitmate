@@ -82,7 +82,7 @@ export function ProfileModal({ save, isOpen, onClose, onSelectDate, currentViewD
   return (
     <div style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(0,0,0,0.5)', zIndex: 9999, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
       <div style={{ backgroundColor: '#fff', borderRadius: '16px', padding: '24px', width: '420px', maxHeight: '85vh', display: 'flex', flexDirection: 'column', position: 'relative' }}>
-        {!isFirstTime && <button onClick={onClose} style={{ position: 'absolute', top: 16, right: 16, background: 'none', border: 'none', cursor: 'pointer' }}><X size={20} /></button>}
+        <button type="button" aria-label="关闭身体数据" onClick={onClose} style={{ position: 'absolute', top: 16, right: 16, background: 'none', border: 'none', cursor: 'pointer' }}><X size={20} /></button>
         
         <h2 style={{ margin: '0 0 16px 0', display: 'flex', alignItems: 'center', gap: '8px', color: '#be185d' }}>
           <Activity size={24} /> {isFirstTime ? '欢迎来到 FitMate' : '身体数据'}

@@ -68,3 +68,32 @@ test('storage restore salvages valid entries and ignores corrupt and locked stat
   assert.equal(corrupted.save.outfit,'none');
   assert.deepEqual(restore({version:2}).save,fresh());
 });
+
+test('pet selection survives restore without changing records or shared growth',()=>{
+  const first=success(putFood(fresh(),meal,stamp('pet-food')));
+  const userProfile={height:170,weights:[{date:day,weight:65}]};
+  const selected={...first.save,userProfile,pet:{type:'tiger' as const,name:'小布丁'}};
+  const result=restore(JSON.parse(JSON.stringify(selected)));
+  assert.deepEqual(result.save.pet,selected.pet);
+  assert.deepEqual(result.save.userProfile?.weights,userProfile.weights);
+  assert.deepEqual(result.save.foods,selected.foods);
+  assert.deepEqual(result.save.awards,selected.awards);
+  assert.equal(progress(result.save).total,15);
+  assert.equal(restore({...selected,pet:{type:'invalid',name:''}}).save.pet?.type,'bunny');
+});
+
+test('an equipment strength set with no recorded duration survives reload and editing',()=>{
+  const result = success(putExercise(fresh(),{
+    activity:'坐姿推胸机',equipment:'坐姿推胸器',sets:3,reps:12,minutes:0,
+  },stamp('equipment-record')));
+  const restored = restore(JSON.parse(JSON.stringify(result.save))).save;
+  const entry = restored.exercises[0];
+  assert.equal(entry.equipment,'坐姿推胸器');
+  assert.equal(entry.sets,3);
+  assert.equal(entry.reps,12);
+  assert.equal(entry.minutes,0);
+  const edited = success(putExercise(restored,{activity:entry.activity,sets:4,reps:12,minutes:0},stamp('new'),'equipment-record'));
+  assert.equal(edited.save.exercises[0].equipment,'坐姿推胸器');
+  assert.equal(edited.gained,0);
+  assert.ok('error' in putExercise(fresh(),{activity:'跑步机',minutes:0},stamp('missing-time')));
+});

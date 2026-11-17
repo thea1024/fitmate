@@ -1,18 +1,16 @@
-// @ts-nocheck
 'use client';
 
 import { useEffect, useRef } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { Group, Mesh, SphereGeometry, MathUtils, OrthographicCamera, Vector3 } from 'three';
+import { Group, Mesh, MathUtils, OrthographicCamera, Vector3 } from 'three';
 import type { Pose } from './home';
-import type { Outfit } from '@/lib/types';
+import type { Outfit, UserProfile } from '@/lib/types';
 
-const sphere = new SphereGeometry(1, 24, 16);
-type XYZ = [number, number, number];
+import {Orb, sphere, headSize, type XYZ} from './pet-orb';
+import {AnimalDetails, AnimalEars, AnimalTail, SheepMuzzle} from './pet-features';
+import {pets, type PetType} from '@/lib/pets';
+import {BodyOutfit, HeadOutfit} from './pet-outfits';
 
-function Orb({ at, size, color, turn = [0, 0, 0], shiny = false, shadow = false }: { at: XYZ; size: XYZ; color: string; turn?: XYZ; shiny?: boolean; shadow?: boolean }) {
-  return <mesh geometry={sphere} position={at} scale={size} rotation={turn} castShadow={shadow}><meshStandardMaterial color={color} roughness={shiny ? .25 : .88} /></mesh>;
-}
 function Box({ at, size, color }: { at: XYZ; size: XYZ; color: string }) {
   return <mesh position={at}><boxGeometry args={size} /><meshStandardMaterial color={color} /></mesh>;
 }
@@ -268,6 +266,10 @@ function Room({ badgeCount = 0, isGoalReached = false }: { badgeCount?: number, 
 
     <Disc at={[0, -.038, .12]} radius={1.59} depth={.07} scale={[1, 1, .76]} color="#d98e97" />
     <Disc at={[0, .001, .12]} radius={1.49} depth={.014} scale={[1, 1, .76]} color="#efabb1" />
+    <mesh name="rug-light-ring" position={[0, .012, .12]} rotation={[-Math.PI / 2, 0, 0]} scale={[1, .76, 1]}>
+      <ringGeometry args={[1.326, 1.37, 64]} />
+      <meshStandardMaterial color="#ffe2cb" emissive="#ffc49b" emissiveIntensity={.18} roughness={1} />
+    </mesh>
     {Array.from({ length: 24 }, (_, i) => { const a = i * Math.PI / 12; return <Orb key={i} at={[Math.cos(a) * 1.41, .013, .12 + Math.sin(a) * 1.41 * .76]} size={[.025, .007, .017]} color="#fbd1c7" />; })}
     <Plant at={[-1.93, 0, -1.05]} scale={1.03} />
     <group position={[1.49, 0, -.83]} rotation={[0, -.23, 0]}>
@@ -278,7 +280,7 @@ function Room({ badgeCount = 0, isGoalReached = false }: { badgeCount?: number, 
   </group>;
 }
 
-function Bunny({ pose, outfit, reduced, userProfile, targetWeight }: { pose: Pose; outfit: Outfit; reduced: boolean; userProfile?: any; targetWeight?: number }) {
+function PetCharacter({ type, pose, outfit, reduced, userProfile, targetWeight }: { type: PetType; pose: Pose; outfit: Outfit; reduced: boolean; userProfile?: UserProfile; targetWeight?: number }) {
   const root = useRef<Group>(null);
   const head = useRef<Group>(null);
   const ears = useRef<Group>(null);
@@ -288,13 +290,13 @@ function Bunny({ pose, outfit, reduced, userProfile, targetWeight }: { pose: Pos
   const snack = useRef<Group>(null);
   const spark = useRef<Group>(null);
   const mouth = useRef<Mesh>(null);
+  const sheepMouth = useRef<Group>(null);
   const anim = useRef({ tick: -1, age: 0, life: 0 });
 
   let fatFactor = 1.0;
   let eyeFactor = 1.0;
   let earFactor = 1.0;
   let bellyFactor = 1.0;
-  let auraColor = null;
 
   if (userProfile && userProfile.height && targetWeight) {
     const heightM = userProfile.height / 100;
@@ -305,23 +307,18 @@ function Bunny({ pose, outfit, reduced, userProfile, targetWeight }: { pose: Pos
       eyeFactor = 1.0 - Math.min(0.5, (bmi - 24) * 0.05); 
       earFactor = 1.0 - Math.min(0.4, (bmi - 24) * 0.04); 
       bellyFactor = 1.0 + Math.min(0.8, (bmi - 24) * 0.08); 
-      auraColor = '#f97316';
     } else if (bmi < 18.5) {
       fatFactor = 1.0 - Math.min(0.5, (18.5 - bmi) * 0.05); 
       eyeFactor = 1.0 + Math.min(0.8, (18.5 - bmi) * 0.1); 
       earFactor = 1.0 + Math.min(0.6, (18.5 - bmi) * 0.08); 
       bellyFactor = 1.0 - Math.min(0.3, (18.5 - bmi) * 0.04); 
-      auraColor = '#fbbf24';
-    } else {
-      auraColor = '#34d399';
     }
   }
 
-  const pushZ = (fatFactor - 1) * 1.5; 
   const heightScale = 1 + (fatFactor - 1) * -0.3;
 
   useFrame((_, delta) => {
-    if (!root.current || !head.current || !ears.current || !eyes.current || !closed.current || !paws.current || !snack.current || !spark.current || !mouth.current) return;
+    if (!root.current || !head.current || !ears.current || !eyes.current || !closed.current || !paws.current || !snack.current || !spark.current) return;
     const a = anim.current;
     const dt = Math.min(delta, .05);
     if (a.tick !== pose.tick) { a.tick = pose.tick; a.age = 0; }
@@ -339,7 +336,7 @@ function Bunny({ pose, outfit, reduced, userProfile, targetWeight }: { pose: Pos
     const celebrating = m === 'celebrate' && t < 1.55;
 
     let bounce = 0;
-    if (hopping && !reduced) bounce = Math.abs(Math.sin(Math.PI * t / 1.55 * (m === 'pet' ? 1 : 2))) * 0.51;
+    if (hopping && !reduced) bounce = Math.abs(Math.sin(Math.PI * t / 1.55 * 2)) * 0.51;
     if (dancing && !reduced) bounce = Math.abs(Math.sin(t * 12)) * 0.2;
     if (tickling && !reduced) bounce = Math.abs(Math.sin(t * 15)) * 0.03;
     if (waving && !reduced) bounce = Math.abs(Math.sin(t * 10)) * 0.05;
@@ -421,42 +418,31 @@ function Bunny({ pose, outfit, reduced, userProfile, targetWeight }: { pose: Pos
       paws.current.position.y = MathUtils.damp(paws.current.position.y, eating ? .2 + Math.sin(t * 21) * .024 : celebrating ? .27 : 0, 10, dt);
     }
 
-    mouth.current.scale.y = eating ? .022 + (Math.sin(t * 21) + 1) * .016 : tickling ? .03 : .015;
+    const mouthHeight = eating ? .022 + (Math.sin(t * 21) + 1) * .016 : tickling ? .03 : .015;
+    if (mouth.current) mouth.current.scale.y = mouthHeight;
+    if (sheepMouth.current) sheepMouth.current.scale.y = 1 + (mouthHeight - .015) * 18;
     snack.current.visible = eating;
     snack.current.scale.setScalar(eating ? Math.max(.28, 1 - t * .28) : 1);
     spark.current.visible = celebrating;
     spark.current.rotation.z = reduced ? 0 : t * .22;
 
-    const aura = root.current.children[0];
-    if (aura && aura.children[0]) {
-      aura.rotation.y += dt * 0.5;
-    }
   });
 
   const isLilac = outfit === 'lilac';
-  const fur = isLilac ? '#d8b4e2' : '#fff1dc'; 
-  const belly = isLilac ? '#f4e6fc' : '#fff9ec'; 
-  const cheek = isLilac ? '#c98fd6' : '#f2c4ba'; 
+  const fur = isLilac ? '#d8b4e2' : pets.find(pet => pet.id === type)!.fur;
+  const belly = isLilac ? '#f4e6fc' : type === 'pig' ? '#f8ccc3' : '#fff9ec';
+  const cheek = isLilac ? '#c98fd6' : type === 'pig' ? '#f3a9aa' : '#f2c4ba';
   const innerEar = isLilac ? '#b36dbf' : '#efaebc'; 
 
   return <group ref={root} position={[0, 0, .2]} rotation={[0, .13, 0]} scale={[fatFactor, heightScale, fatFactor]}>
     
-    {auraColor && (
-      <group position={[0, 0.05, 0]}>
-        <mesh rotation={[-Math.PI / 2, 0, 0]}>
-          <torusGeometry args={[1.6, 0.05, 16, 64]} />
-          <meshStandardMaterial color={auraColor} emissive={auraColor} emissiveIntensity={0.8} transparent opacity={0.6} />
-        </mesh>
-        {Array.from({length: 6}).map((_, i) => (
-          <mesh key={i} position={[Math.cos(i * Math.PI / 3) * 1.4, 0.1, Math.sin(i * Math.PI / 3) * 1.4]}>
-            <sphereGeometry args={[0.04, 8, 8]} />
-            <meshStandardMaterial color={auraColor} emissive={auraColor} emissiveIntensity={1} />
-          </mesh>
-        ))}
-      </group>
-    )}
-
-    <Orb at={[.42, .37, -.46]} size={[.29, .27, .25]} color={belly} shadow />
+    {type === 'bunny' ? <Orb at={[.42, .37, -.46]} size={[.29, .27, .25]} color={belly} shadow />
+      : <AnimalTail type={type} color={fur} />}
+    {type === 'sheep' && Array.from({length: 12}, (_, i) => {
+      const angle = i * Math.PI / 6;
+      return <Orb key={i} at={[Math.cos(angle) * .48, .64 + Math.sin(angle) * .44, .07]}
+        size={[.25, .25, .42]} color={belly} />;
+    })}
     <Orb at={[0, .64, 0]} size={[.61, .65, .48]} color={fur} shadow />
     
     <Orb at={[0, .55, .33]} size={[.425 * bellyFactor, .44 * bellyFactor, .17 * fatFactor]} color={belly} />
@@ -467,97 +453,40 @@ function Bunny({ pose, outfit, reduced, userProfile, targetWeight }: { pose: Pos
     </group>)}
     <group ref={paws}>{[-1, 1].map(s => <Orb key={s} at={[s * .405, .70, .34]} size={[.178, .28, .192]} turn={[.42, 0, -s * .34]} color={fur} shadow />)}</group>
 
-    {outfit === 'bow' && <group position={[0, 1.03, .49]}>
-      <Orb at={[-.145, 0, 0]} size={[.167, .105, .068]} color="#cf6d89" turn={[0, 0, -.30]} />
-      <Orb at={[.145, 0, 0]} size={[.167, .105, .068]} color="#cf6d89" turn={[0, 0, .30]} />
-      <Orb at={[0, 0, .06]} size={[.075, .085, .052]} color="#ec91a6" />
-    </group>}
-
-    {outfit === 'scarf' && (
-      <group position={[0, 1.05, 0]}>
-        <mesh scale={[1, 1, 0.85]}><cylinderGeometry args={[0.52, 0.56, 0.18, 32, 1, true]} /><meshStandardMaterial color="#ef4444" roughness={0.8} side={2} /></mesh>
-        <Orb at={[0, -0.05, 0.45]} size={[0.12, 0.12, 0.1]} color="#ef4444" />
-        <mesh position={[0.08, -0.25, 0.44]} rotation={[0.1, 0, 0.2]}><boxGeometry args={[0.18, 0.35, 0.06]} /><meshStandardMaterial color="#ef4444" roughness={0.8} /></mesh>
-        <mesh position={[-0.1, -0.18, 0.42]} rotation={[0.1, 0, -0.1]}><boxGeometry args={[0.14, 0.25, 0.06]} /><meshStandardMaterial color="#dc2626" roughness={0.8} /></mesh>
-      </group>
-    )}
-
-    {outfit === 'magic' && <group position={[0, 0.8, -0.45]} rotation={[0.2, 0, 0]}>
-      <mesh position={[0, -0.3, 0]} scale={[1.4, 1.2, 0.2]}><sphereGeometry args={[0.6, 32, 32, 0, Math.PI * 2, 0, Math.PI / 2]} /><meshStandardMaterial color="#6b21a8" side={2} roughness={0.8} /></mesh>
-      <mesh position={[0, 0.1, 0]} rotation={[Math.PI / 2, 0, 0]}><torusGeometry args={[0.4, 0.06, 16, 32]} /><meshStandardMaterial color="#ffd700" metalness={0.8} /></mesh>
-    </group>}
-
-    {outfit === 'wings' && (
-      <group position={[0, 0.9, -0.4]} scale={[1.2, 1.2, 1.2]}>
-        {[-1, 1].map(side => (
-          <group key={side} rotation={[0.15, side * 0.45, side * -0.25]}>
-            {[0, 1, 2].map(layer => (
-              <group key={layer} position={[0, -layer * 0.15, layer * 0.05]}>
-                {Array.from({ length: 5 }).map((_, i) => {
-                  const angle = side * (0.2 + i * 0.15); 
-                  const length = 1.3 - i * 0.1 - layer * 0.1;
-                  return (
-                    <mesh key={i} position={[side * (i * 0.15), -i * 0.1, 0]} rotation={[0, 0, -angle]} scale={[0.18 - layer * 0.02, length, 0.06]}>
-                      <sphereGeometry args={[1, 16, 32]} /><meshStandardMaterial color={layer === 0 ? "#e2e8f0" : layer === 1 ? "#ffffff" : "#fdf2f8"} transparent opacity={0.9 + layer * 0.05} metalness={0.1} roughness={0.2} />
-                    </mesh>
-                  )
-                })}
-              </group>
-            ))}
-          </group>
-        ))}
-      </group>
-    )}
+    <BodyOutfit outfit={outfit}/>
 
     <group ref={head} position={[0, 1.43, .07]}>
-      {outfit === 'glasses' && <group>
-        <mesh position={[-0.304, 0.015, 0.54 + pushZ]}><torusGeometry args={[0.14, 0.02, 16, 32]} /><meshStandardMaterial color="#111" metalness={0.9} roughness={0.2} /></mesh>
-        <mesh position={[0.304, 0.015, 0.54 + pushZ]}><torusGeometry args={[0.14, 0.02, 16, 32]} /><meshStandardMaterial color="#111" metalness={0.9} roughness={0.2} /></mesh>
-        <Box at={[0, 0.015, 0.54 + pushZ]} size={[0.35, 0.02, 0.02]} color="#111" />
-        <Box at={[-0.45, 0.015, 0.35 + pushZ]} size={[0.02, 0.02, 0.35]} color="#111" />
-        <Box at={[0.45, 0.015, 0.35 + pushZ]} size={[0.02, 0.02, 0.35]} color="#111" />
-        <Orb at={[-0.304, 0.015, 0.54 + pushZ]} size={[0.13, 0.13, 0.01]} color="#e0f2fe" shiny />
-        <Orb at={[0.304, 0.015, 0.54 + pushZ]} size={[0.13, 0.13, 0.01]} color="#e0f2fe" shiny />
-      </group>}
-
-      {outfit === 'headband' && <group position={[0, 0.3, 0]} scale={[1, 1, 0.74]}><mesh><cylinderGeometry args={[0.76, 0.76, 0.16, 32, 1, true]} /><meshStandardMaterial color="#ef4444" roughness={0.5} side={2} /></mesh></group>}
-      
-      {outfit === 'helmet' && <group position={[0, 0, 0]}>
-        <mesh><sphereGeometry args={[0.85, 32, 32, 0, Math.PI * 2, 0, Math.PI / 1.8]} /><meshStandardMaterial color="#e2e8f0" transparent opacity={0.4} metalness={0.5} roughness={0.1} /></mesh>
-        <mesh position={[0, 0.1, 0.6]} rotation={[0.3, 0, 0]}><sphereGeometry args={[0.4, 32, 32, 0, Math.PI * 2, 0, Math.PI / 4]} /><meshStandardMaterial color="#38bdf8" transparent opacity={0.3} metalness={0.9} /></mesh>
-      </group>}
-
-      {outfit === 'crown' && <group position={[0, 0.55, 0]} scale={[1.3, 1.3, 1.3]}>
-        <mesh position={[0, 0, 0]}><cylinderGeometry args={[0.32, 0.32, 0.2, 32]} /><meshStandardMaterial color="#FFD700" metalness={0.8} roughness={0.2} emissive="#FFB300" emissiveIntensity={0.2} /></mesh>
-        {Array.from({ length: 8 }).map((_, i) => { const angle = (i * Math.PI * 2) / 8; return <mesh key={`dot-${i}`} position={[Math.cos(angle) * 0.33, 0, Math.sin(angle) * 0.33]}><sphereGeometry args={[0.05, 16, 16]} /><meshStandardMaterial color="#FFD700" metalness={0.8} roughness={0.2} emissive="#FFB300" emissiveIntensity={0.2} /></mesh> })}
-        {Array.from({ length: 5 }).map((_, i) => { const angle = (i * Math.PI * 2) / 5; return <group key={`spike-${i}`} position={[Math.cos(angle) * 0.28, 0.1, Math.sin(angle) * 0.28]} rotation={[0, -angle + Math.PI / 2, 0]}><mesh position={[0, 0.15, 0]} rotation={[0.3, 0, 0]}><coneGeometry args={[0.1, 0.35, 16]} /><meshStandardMaterial color="#FFD700" metalness={0.8} roughness={0.2} emissive="#FFB300" emissiveIntensity={0.2} /></mesh><mesh position={[0, 0.32, -0.05]}><sphereGeometry args={[0.06, 16, 16]} /><meshStandardMaterial color="#FFD700" metalness={0.8} roughness={0.2} emissive="#FFB300" emissiveIntensity={0.2} /></mesh><mesh position={[0, 0.08, 0.06]}><sphereGeometry args={[0.04, 16, 16]} /><meshStandardMaterial color="#ef4444" metalness={0.8} roughness={0.1} /></mesh></group> })}
-      </group>}
-
-      <group ref={ears} scale={[1, earFactor, 1]}>
-        {[-1, 1].map(s => <group key={s} position={[s * .37, .59, -.05]} rotation={[s === 1 ? .05 : -.105, 0, -s * .23]}>
+      <HeadOutfit outfit={outfit}/>
+      <group ref={ears} scale={[1, type === 'bunny' ? earFactor : 1, 1]}>
+        {type !== 'bunny' && <AnimalEars type={type} color={fur} />}
+        {type === 'bunny' && [-1, 1].map(s => <group key={s} position={[s * .37, .59, -.05]} rotation={[s === 1 ? .05 : -.105, 0, -s * .23]}>
           <Orb at={[0, .37, 0]} size={[.214, s === 1 ? .65 : .58, .188]} color={fur} shadow />
           <Orb at={[0, .43, .108]} size={[.123, s === 1 ? .473 : .414, .093]} color={innerEar} />
         </group>)}
       </group>
 
-      <Orb at={[0, 0, 0]} size={[.758, .615, .556]} color={fur} shadow />
+      <Orb at={[0, 0, 0]} size={headSize} color={fur} shadow />
 
       {[-1, 1].map(s => <group key={s}>
-        <Orb at={[s * .49, -.146, .383 + pushZ]} size={[.147, .073, .043]} color={cheek} turn={[0, s * .64, -s * .09]} />
-        <Orb at={[s * .114, -.129, .474 + pushZ]} size={[.167, .117, .104]} color={belly} />
+        <Orb at={[s * .49, -.146, .383]} size={[.147, .073, .043]} color={cheek} turn={[0, s * .64, -s * .09]} />
+        {(type === 'bunny' || type === 'tiger') && <Orb at={[s * .114, -.129, .474]} size={[.167, .117, .104]} color={belly} />}
       </group>)}
 
-      <group ref={eyes} scale={[eyeFactor, eyeFactor, eyeFactor]}>
-        {[-1, 1].map(s => <group key={s} position={[s * .304, .015, .56 + pushZ]} rotation={[0, s * .34, 0]}>
+      <group ref={eyes}>
+        {[-1, 1].map(s => <group key={s} position={[s * .304, .015, .529]} rotation={[0, s * .34, 0]} scale={[eyeFactor, eyeFactor, 1]}>
           <Orb at={[0, 0, 0]} size={[.084, .111, .046]} color="#392c32" shiny />
           <Orb at={[-.022, .035, .041]} size={[.023, .025, .012]} color="#fffdf6" />
           <Orb at={[.028, -.035, .037]} size={[.011, .012, .008]} color="#dbafb2" />
         </group>)}
       </group>
 
-      <group ref={closed} visible={false}>{[-1, 1].map(s => <Orb key={s} at={[s * .306, .009, .56 + pushZ]} size={[.083, .019, .019]} color="#6a4950" turn={[0, s * .32, s * .10]} />)}</group>
-      <Orb at={[0, -.083, .60 + pushZ]} size={[.066, .043, .042]} color="#d48296" shiny />
-      <mesh ref={mouth} geometry={sphere} position={[0, -.175, .60 + pushZ]} scale={[.046, .015, .017]}><meshStandardMaterial color="#9c6670" /></mesh>
+      <group ref={closed} visible={false}>{[-1, 1].map(s => <Orb key={s} at={[s * .306, .009, .543]} size={[.083 * eyeFactor, .019, .019]} color="#6a4950" turn={[0, s * .32, s * .10]} />)}</group>
+      <AnimalDetails type={type}/>
+      {type === 'sheep' ? <SheepMuzzle mouth={sheepMouth}/> : <>
+        {type !== 'pig' && <Orb at={[0, -.083, .576]} size={[.066, .043, .042]} color="#d48296" shiny />}
+        <mesh ref={mouth} geometry={sphere} position={[0, type === 'pig' ? -.239 : -.175, type === 'pig' ? .623 : .579]}
+          scale={[type === 'pig' ? .053 : .046, .015, .017]}><meshStandardMaterial color="#9c5865" /></mesh>
+      </>}
     </group>
 
     <group ref={snack} position={[0, .99, .72]} visible={false}><Carrot /></group>
@@ -574,6 +503,12 @@ function frameCamera(camera: OrthographicCamera, width: number, height: number) 
 }
 function Camera() {
   const { camera, size } = useThree();
+  const firstFrame = useRef(false);
+  useFrame(({gl}) => {
+    if (firstFrame.current) return;
+    firstFrame.current = true;
+    requestAnimationFrame(() => gl.domElement.setAttribute('data-rendered','true'));
+  });
   useEffect(() => {
     if (camera instanceof OrthographicCamera) frameCamera(camera, size.width, size.height);
   }, [camera, size.width, size.height]);
@@ -581,7 +516,7 @@ function Camera() {
 }
 
 // 👇 接收 isGoalReached，并传给 Room
-export default function BunnyScene({ pose, outfit, active, reduced, onContextLost, userProfile, targetWeight, badgeCount, isGoalReached }: { pose: Pose; outfit: Outfit; active: boolean; reduced: boolean; onContextLost: () => void; userProfile?: any; targetWeight?: number; badgeCount?: number; isGoalReached?: boolean }) {
+export default function PetScene({ type = 'bunny', pose, outfit, active, reduced, onContextLost, userProfile, targetWeight, badgeCount, isGoalReached }: { type?: PetType; pose: Pose; outfit: Outfit; active: boolean; reduced: boolean; onContextLost: () => void; userProfile?: UserProfile; targetWeight?: number; badgeCount?: number; isGoalReached?: boolean }) {
   return <Canvas className="scene-wrap" aria-hidden="true" orthographic shadows dpr={[1, 1.5]} frameloop={active ? 'always' : 'never'}
     gl={{ antialias: true, powerPreference: 'low-power', alpha: false }} camera={{ near: .1, far: 42, position: [1.45, 3.24, 10] }}
     onCreated={({ gl }) => { gl.domElement.addEventListener('webglcontextlost', onContextLost, { once: true }); }}>
@@ -590,7 +525,7 @@ export default function BunnyScene({ pose, outfit, active, reduced, onContextLos
     <directionalLight castShadow position={[-3.8, 6, 4.5]} intensity={2.25} color="#fff0de" shadow-mapSize={[512, 512]} shadow-camera-left={-4.6} shadow-camera-right={4.6} shadow-camera-top={4.5} shadow-camera-bottom={-4.5} shadow-normalBias={.028} shadow-radius={3} />
     <directionalLight position={[2, 3, -2]} intensity={.8} color="#ffe5ec" />
     <Room badgeCount={badgeCount} isGoalReached={isGoalReached} />
-    <Bunny pose={pose} outfit={outfit} reduced={reduced} userProfile={userProfile} targetWeight={targetWeight} />
+    <PetCharacter key={type} type={type} pose={pose} outfit={outfit} reduced={reduced} userProfile={userProfile} targetWeight={targetWeight} />
     <Camera />
   </Canvas>;
 }

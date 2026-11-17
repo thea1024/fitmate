@@ -7,6 +7,9 @@ import { Rabbit, House, Utensils, Footprints, Sparkles, Sprout, Check, X, Chevro
 import { Home, type Tab, type Pose } from './home';
 import { Growth } from './growth';
 import { ExercisePage, FoodPage } from './records';
+import {PetContext} from './pet-context';
+import {PetPicker} from './pet-picker';
+import {petProfile} from '@/lib/pets';
 import { PetStage } from './pet-stage';
 import { award, canWear, dayKey, hasReward, progress, putExercise, putFood, type Mutation } from '@/lib/domain';
 import { repository } from '@/lib/repository';
@@ -39,7 +42,7 @@ export function useTab() {
 
 export function Frame({ tab, go, children }: { tab: Tab; go: (t: Tab) => void; children: React.ReactNode }) {
   return <>
-    <div className="top"><div className="top-inner"><button type="button" className="brand" onClick={() => go('home')} aria-label="FitMate 小屋"><span className="brand-icon"><Rabbit size={26} /></span><span><b>FitMate</b><small>兔兔健康搭子</small></span></button><span className="top-note"><Sprout size={14} /> 慢慢来，也很好</span></div></div>
+    <div className="top"><div className="top-inner"><button type="button" className="brand" onClick={() => go('home')} aria-label="FitMate 小屋"><span className="brand-icon"><Rabbit size={26} /></span><span><b>FitMate</b><small>宠物健身搭子</small></span></button><span className="top-note"><Sprout size={14} /> 慢慢来，也很好</span></div></div>
     <main>{children}</main>
     <nav className="dock" aria-label="主导航">{tabs.map(t => <button key={t.id} type="button" aria-current={tab === t.id ? 'page' : undefined} onClick={() => go(t.id)}><t.icon size={19} />{t.label}</button>)}</nav>
   </>;
@@ -74,6 +77,7 @@ export function Shell() {
 
   useEffect(() => () => { clearTimeout(playTimer.current); clearTimeout(feedbackTimer.current); }, []);
 
+  const pet = petProfile(save.pet);
   const xp = progress(save);
 
   // ============ 计算 AI 聊天需要的上下文数据 ============
@@ -86,7 +90,7 @@ export function Shell() {
   // =======================================================
 
   const pose = scene?.pose ?? (save.sleeping ? sleepingPose : idle);
-  const bubble = scene?.bubble ?? (save.sleeping ? sleepBubble : defaultBubble);
+  const bubble = (scene?.bubble ?? (save.sleeping ? sleepBubble : defaultBubble)).replaceAll('糯米', pet.name);
   const date = today ? new Date(today + 'T12:00:00') : undefined;
   const dayLabel = date ? new Intl.DateTimeFormat('zh-CN', { month: 'long', day: 'numeric', weekday: 'long' }).format(date) : '今天';
 
@@ -189,10 +193,16 @@ export function Shell() {
   }
 
   return (
-    <Frame tab={tab} go={go}>
+    <PetContext.Provider value={pet}><div data-theme={pet.type}><Frame tab={tab} go={go}>
       {notice && <p className="notice" role="alert">{notice}</p>}
       
-      {tab === 'home' && <Home go={go} pose={pose} outfit={save.outfit} sleeping={save.sleeping} bubble={bubble} xp={xp} foodDone={hasReward(save.awards, 'food', today)} moveDone={hasReward(save.awards, 'exercise', today)} careDone={hasReward(save.awards, 'care', today)} dayLabel={dayLabel} onAction={act} save={save} />}
+      {tab === 'home' && <Home go={go} pose={pose} outfit={save.outfit} sleeping={save.sleeping} bubble={bubble} xp={xp} foodDone={hasReward(save.awards, 'food', today)} moveDone={hasReward(save.awards, 'exercise', today)} careDone={hasReward(save.awards, 'care', today)} dayLabel={dayLabel} onAction={act} save={save}
+        petPicker={<PetPicker onSave={(type, name) => {
+          repository.write({...repository.read().save, pet:{type,name}});
+          clearTimeout(playTimer.current);
+          setScene(undefined);
+        }} />}
+      />}
       
       {tab === 'food' && <FoodPage foods={save.foods} today={today} onSave={saveFood} onDelete={id => remove('foods', id)} />}
       
@@ -200,7 +210,7 @@ export function Shell() {
       
       {tab === 'plan' && <PlanPage />}
       
-      {tab === 'growth' && <Growth xp={xp} awards={save.awards} outfit={save.outfit} onOutfit={dress} />}
+      {tab === 'growth' && <Growth xp={xp} save={save} onOutfit={dress} />}
 
       {feedback && (
         <div className="feedback">
@@ -216,6 +226,6 @@ export function Shell() {
       )}
 
       <ChatBox context={{ foodText, moveText, kcalIn, kcalOut }} />
-    </Frame>
+    </Frame></div></PetContext.Provider>
   );
 }

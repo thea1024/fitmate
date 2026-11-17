@@ -1,10 +1,11 @@
-// @ts-nocheck
 'use client';
-import {Carrot, Sparkles, Moon, Sun, PawPrint, Heart, CalendarDays, Utensils, Footprints, Check, Sprout, ArrowUpRight, ChevronRight, Music, RotateCw, Feather, Hand, RefreshCcw, Scale, Share2} from 'lucide-react';
+import {Carrot, Sparkles, Moon, Sun, Heart, CalendarDays, Utensils, Footprints, Check, Music, RotateCw, Feather, Hand, RefreshCcw, Scale, Share2} from 'lucide-react';
 import {IconTile, LinkButton, Meter, SectionTitle} from './ui';
+import {usePet} from './pet-context';
+import {pets} from '@/lib/pets';
 import {PetStage} from './pet-stage';
-import type {Motion, Outfit} from '@/lib/types';
-import { useState, useEffect } from 'react';
+import type {Motion, Outfit, Save} from '@/lib/types';
+import {useState, type ReactNode} from 'react';
 import { ProfileModal } from './profile-modal';
 import { SharePoster } from './share-poster'; // 👈 引入海报组件
 
@@ -13,59 +14,37 @@ export type Pose = {motion:Motion; tick:number};
 export type Level = {level:number; current:number; max:number; total:number};
 type HomeProps = {
   go:(tab:Tab)=>void; pose:Pose; outfit:Outfit; sleeping:boolean; bubble:string; xp:Level; 
-  foodDone:boolean; moveDone:boolean; careDone:boolean; dayLabel:string; onAction:(action:Motion)=>void; save: any;
+  foodDone:boolean; moveDone:boolean; careDone:boolean; dayLabel:string; onAction:(action:Motion)=>void; save: Save; petPicker: ReactNode;
 };
 
-export function Home({go, pose, outfit, sleeping, bubble, xp, foodDone, moveDone, careDone, dayLabel, onAction, save}:HomeProps) {
-  const [showProfile, setShowProfile] = useState(!save?.userProfile);
+export function Home({go, pose, outfit, sleeping, bubble, xp, foodDone, moveDone, careDone, dayLabel, onAction, save, petPicker}:HomeProps) {
+  const pet=usePet();
+  const [showProfile, setShowProfile] = useState<boolean>();
   const [showPoster, setShowPoster] = useState(false); // 👈 控制海报弹窗的状态
-  const [viewDate, setViewDate] = useState<string>('');
-
-  useEffect(() => {
-    if (save?.userProfile?.weights?.length > 0) {
-      const latestDate = save.userProfile.weights[save.userProfile.weights.length - 1].date;
-      if (!viewDate || !save.userProfile.weights.find((w: any) => w.date === viewDate)) {
-        setViewDate(latestDate);
-      }
-    }
-  }, [save?.userProfile, viewDate]);
-
-  let currentWeight = undefined;
-  let maxWeight = 0; // 👈 新增：计算历史最高体重，给海报用
-  if (save?.userProfile?.weights?.length > 0) {
-    maxWeight = Math.max(...save.userProfile.weights.map((w: any) => w.weight));
-    if (viewDate) {
-      const record = save.userProfile.weights.find((w: any) => w.date === viewDate);
-      if (record) currentWeight = record.weight;
-    }
-  }
-
-  // 👇 计算是否达成目标体重
-  let isGoalReached = false;
-  if (currentWeight && save?.userProfile?.targetWeight) {
-    isGoalReached = currentWeight <= save.userProfile.targetWeight;
-  }
-
-  // 👇 核心计算：减重徽章数量
-  let badgeCount = 0;
-  if (maxWeight > 0 && currentWeight) {
-    badgeCount = Math.max(0, Math.floor(maxWeight - currentWeight));
-  }
+  const [selectedDate, setSelectedDate] = useState('');
+  const weights = save.userProfile?.weights ?? [];
+  const selectedWeight = weights.find(record => record.date === selectedDate) ?? weights.at(-1);
+  const viewDate = selectedWeight?.date ?? '';
+  const currentWeight = selectedWeight?.weight;
+  const maxWeight = weights.reduce((highest, record) => Math.max(highest, record.weight), 0);
+  const goal = save.userProfile?.targetWeight;
+  const isGoalReached = currentWeight !== undefined && goal !== undefined && currentWeight <= goal;
+  const badgeCount = currentWeight === undefined ? 0 : Math.max(0, Math.floor(maxWeight - currentWeight));
 
   const tasks = [
     {title:'记录一餐', detail:'为今天留下一点好滋味', icon:Utensils, tone:'pink', done:foodDone, value:'+15 XP', action:()=>go('food')},
     {title:'动一动，或休息', detail:'按自己的节奏照顾身体', icon:Footprints, tone:'green', done:moveDone, value:'+10–20 XP', action:()=>go('move')},
-    {title:'陪糯米玩', detail:'给你的兔兔一点陪伴', icon:Heart, tone:'lilac', done:careDone, value:'+5 XP', action:()=>onAction('pet')},
+    {title:`陪${pet.name}玩`, detail:'给你的小伙伴一点陪伴', icon:Heart, tone:'lilac', done:careDone, value:'+5 XP', action:()=>onAction('pet')},
   ];
 
   return <>
     <header className="welcome">
-      <div><div className="eyebrow"><Sun size={15}/> THE LITTLE THINGS CLUB</div><h1>你好，欢迎回到小屋<span>。</span></h1><p>和糯米一起，把照顾自己变成一件可爱的小事。</p></div>
+      <div><div className="eyebrow"><Sun size={15}/> THE LITTLE THINGS CLUB</div><h1>你好，欢迎回到小屋<span>。</span></h1><p>和{pet.name}一起，把照顾自己变成一件可爱的小事。</p></div>
       <span className="date-pill"><CalendarDays size={16}/>{dayLabel}</span>
     </header>
     <div className="home-grid">
-      <section className="card room-card" aria-label="兔兔小屋" style={{ position: 'relative' }}>
-        <div className="room-heading"><div><div className="room-kicker"><span/> 001 / 糯米的房间</div><h2>兔兔小屋</h2></div><span className="live-pill"><span/> {sleeping?'休息中':'在小屋'}</span></div>
+      <section className="card room-card" aria-label="伙伴小屋">
+        <div className="room-heading"><div><div className="room-kicker"><span/> {pet.name}的房间</div><h2>伙伴小屋</h2></div><div className="room-tools"><span className="live-pill"><span/> {sleeping?'休息中':'在小屋'}</span>{petPicker}</div></div>
         
         <PetStage 
           key={`pet-${currentWeight || 'none'}-${badgeCount}-${isGoalReached}`} 
@@ -79,7 +58,7 @@ export function Home({go, pose, outfit, sleeping, bubble, xp, foodDone, moveDone
           isGoalReached={isGoalReached} 
         />
         
-        <div className="action-bar" style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', justifyContent: 'center' }}>
+        <div className="action-bar">
           <button className="care-button pink" onClick={()=>onAction('eat')}><Carrot size={19}/>喂食</button>
           <button className="care-button green" onClick={()=>onAction('jump')}><Sparkles size={19}/>玩耍</button>
           <button className="care-button lilac" onClick={()=>onAction('sleep')}>{sleeping?<Sun size={19}/>:<Moon size={19}/>} {sleeping?'叫醒':'休息'}</button>
@@ -101,7 +80,9 @@ export function Home({go, pose, outfit, sleeping, bubble, xp, foodDone, moveDone
       
       <aside className="home-side">
         <section className="card profile">
-          <div className="profile-top"><div className="mini-bunny" aria-hidden="true"/><div><div className="micro">MY LITTLE MATE</div><div className="name-row"><h2>糯米</h2><span className="level-tag">Lv. {xp.level}</span></div></div></div>
+          <div className="profile-top"><div className="mini-bunny" data-avatar={pet.type} aria-hidden="true">
+            {pet.type !== 'bunny' && pets.find(option => option.id === pet.type)?.icon}
+          </div><div><div className="micro">MY LITTLE MATE</div><div className="name-row"><h2>{pet.name}</h2><span className="level-tag">Lv. {xp.level}</span></div></div></div>
           <span className="mood"><Heart size={13} fill="currentColor"/> {sleeping?'睡得香香':'心情不错'}</span>
           <div className="meter-label"><span>成长经验</span><strong>{xp.current} / {xp.max} XP</strong></div><Meter current={xp.current} max={xp.max}/>
           <LinkButton onClick={()=>go('growth')} diagonal>查看成长手账</LinkButton>
@@ -128,19 +109,13 @@ export function Home({go, pose, outfit, sleeping, bubble, xp, foodDone, moveDone
         </section>
       </aside>
     </div>
-    <section className="quick-grid" aria-label="快捷记录">
-      <button className="card quick" onClick={()=>go('food')}><IconTile><Utensils size={20}/></IconTile><span><strong>记一餐</strong><small>今天吃了什么好吃的？</small></span><ArrowUpRight size={18}/></button>
-      <button className="card quick" onClick={()=>go('move')}><IconTile tone="green"><Sprout size={21}/></IconTile><span><strong>动一下</strong><small>散散步也算很棒的一天。</small></span><ArrowUpRight size={18}/></button>
-      <button className="card quick" onClick={()=>onAction('pet')}><IconTile tone="lilac"><PawPrint size={20}/></IconTile><span><strong>摸摸糯米</strong><small>小兔子在等你的摸摸。</small></span><ChevronRight size={18}/></button>
-    </section>
-
     {/* 👇 挂载体重弹窗 */}
     <ProfileModal 
       save={save} 
-      isOpen={showProfile} 
+      isOpen={showProfile ?? !save.userProfile}
       onClose={() => setShowProfile(false)} 
       currentViewDate={viewDate}
-      onSelectDate={(date) => setViewDate(date)}
+      onSelectDate={setSelectedDate}
     />
 
     {/* 👇 挂载战报海报组件 */}

@@ -13,6 +13,8 @@ export const gymExercises: ExerciseItem[] = [
   { id: 'chest_3', name: '上斜哑铃推举', category: '胸', type: 'strength' },
   { id: 'chest_4', name: '双杠臂屈伸', category: '胸', type: 'strength' },
   { id: 'chest_5', name: '蝴蝶机夹胸', category: '胸', type: 'strength' },
+  { id: 'chest_6', name: '坐姿推胸机', category: '胸', type: 'strength' },
+  { id: 'chest_7', name: '绳索夹胸', category: '胸', type: 'strength' },
   // 背部
   { id: 'back_1', name: '引体向上', category: '背', type: 'strength' },
   { id: 'back_2', name: '高位下拉', category: '背', type: 'strength' },
@@ -26,6 +28,7 @@ export const gymExercises: ExerciseItem[] = [
   { id: 'shoulder_4', name: '反向飞鸟', category: '肩', type: 'strength' },
   { id: 'shoulder_5', name: '面拉 (Face Pull)', category: '肩', type: 'strength' },
   { id: 'shoulder_6', name: '阿诺德推举', category: '肩', type: 'strength' },
+  { id: 'shoulder_7', name: '坐姿肩推机', category: '肩', type: 'strength' },
   // 手臂 👈 新增
   { id: 'arm_1', name: '杠铃弯举', category: '手臂', type: 'strength' },
   { id: 'arm_2', name: '哑铃锤式弯举', category: '手臂', type: 'strength' },
@@ -38,6 +41,8 @@ export const gymExercises: ExerciseItem[] = [
   { id: 'leg_3', name: '哑铃弓步蹲', category: '腿', type: 'strength' },
   { id: 'leg_4', name: '腿弯举', category: '腿', type: 'strength' },
   { id: 'leg_5', name: '站姿提踵', category: '腿', type: 'strength' },
+  { id: 'leg_6', name: '坐姿腿屈伸', category: '腿', type: 'strength' },
+  { id: 'leg_7', name: '史密斯深蹲', category: '腿', type: 'strength' },
   // 臀部
   { id: 'glute_1', name: '杠铃臀推', category: '臀', type: 'strength' },
   { id: 'glute_2', name: '臀桥', category: '臀', type: 'strength' },
@@ -63,3 +68,14 @@ export const gymExercises: ExerciseItem[] = [
   { id: 'cardio_9', name: '游泳', category: '有氧', type: 'cardio' },
   { id: 'cardio_10', name: '快走', category: '有氧', type: 'cardio' },
 ];
+export type EquipmentMatch = {name:string; exerciseIds:string[]};
+
+export function readEquipmentMatch(value: unknown): EquipmentMatch | undefined {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return;
+  const {name, exerciseIds} = value as Record<string, unknown>;
+  if (typeof name !== 'string' || !name.trim() || name.trim().length > 80) return;
+  const ids = Array.isArray(exerciseIds)
+    ? [...new Set(exerciseIds.filter((id): id is string => typeof id === 'string' && gymExercises.some(item => item.id === id)))].slice(0,5)
+    : [];
+  return {name:name.trim(),exerciseIds:ids};
+}

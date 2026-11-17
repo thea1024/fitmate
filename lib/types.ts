@@ -20,7 +20,8 @@ export type FoodInput = { name: string; meal: Meal; kcal: number; weight?: strin
 export type Food = FoodInput & { id: string; day: string; at: number };
 
 export type ExerciseInput = { 
-  activity: string; 
+  activity: string;
+  equipment?: string;
   minutes: number;
   weight?: number;
   sets?: number;
@@ -34,7 +35,8 @@ export type Award = { kind: Reward; day: string; at: number };
 export type FamilyMember = { id: string; name: string; outfit: Outfit; xp: number; };
 
 export type Save = { 
-  version: 1; 
+  version: 1;
+  pet?: {type: import('./pets').PetType; name: string};
   foods: Food[]; 
   exercises: Exercise[]; 
   awards: Award[]; 

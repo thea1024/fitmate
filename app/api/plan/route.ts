@@ -1,49 +1,32 @@
-import { NextResponse } from 'next/server';
+import {aiConfig, aiError, aiStatus, completeAi, readObject, wrongOrigin, type AiMessage} from '@/lib/server/ai';
+import {validPhotoDataUrl} from '@/lib/server/photo';
 
-export async function POST(req: Request) {
-  try {
-    const { image, need } = await req.json();
+export const GET = aiStatus;
 
-    const apiKey = process.env.FITMATE_VISION_API_KEY;
-    const baseUrl = process.env.FITMATE_VISION_BASE_URL || 'https://open.bigmodel.cn/api/paas/v4';
-    const model = process.env.FITMATE_VISION_MODEL || 'glm-4v';
+export async function POST(request: Request) {
+  if (wrongOrigin(request)) return Response.json({error:'请求来源与小屋地址不一致。'}, {status:403});
+  const config = aiConfig();
+  if (!config.ok) return aiError(config);
 
-    if (!apiKey) return NextResponse.json({ error: '未配置 API Key' }, { status: 500 });
-
-    const systemPrompt = `你是一个极其专业的日程规划师和健身教练。
-用户会提供一张课表图片，以及他个人的需求。
-请你仔细查看图片中的课表，找出每周哪些天的哪些时段是空闲的。然后结合用户的需求，为他制定一份切实可行的一周计划。
-
-要求：
-1. 先简述你从课表中分析出的空闲时段（例如：周一早上没课，周三下午空闲）。
-2. 给出周一到周日的详细计划安排（要排开上课时间），包括运动安排（如跑步30分钟、健身房练胸）和饮食建议。
-3. 排版要清晰，使用换行，不要输出 Markdown 格式的加粗或列表符号，就用纯文本数字序号排列。
-4. 语气要像一位鼓励人的专业教练。`;
-
-    const userContent: any[] = [{ type: 'text', text: `我的需求是：${need || '我想在空闲时间减脂和增强体质。'}` }];
-    if (image) {
-      userContent.push({ type: 'image_url', image_url: { url: image } });
-    }
-
-    const response = await fetch(`${baseUrl}/chat/completions`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${apiKey}` },
-      body: JSON.stringify({
-        model: model,
-        messages: [
-          { role: 'system', content: systemPrompt },
-          { role: 'user', content: userContent }
-        ],
-        temperature: 0.7,
-      })
-    });
-
-    const data = await response.json();
-    if (!response.ok) throw new Error(data.error?.message || 'API 请求失败');
-
-    return NextResponse.json({ plan: data.choices[0].message.content });
-  } catch (error: any) {
-    console.error('生成计划失败:', error);
-    return NextResponse.json({ error: '生成计划失败，请检查网络或稍后再试' }, { status: 500 });
+  const body = await readObject(request);
+  const need = typeof body?.need === 'string' ? body.need.trim() : '';
+  const image = body?.image;
+  if (image && !validPhotoDataUrl(image)) {
+    return Response.json({error:'课表截图须为不超过 5 MB 的 JPG、PNG 或 WebP 图片。'}, {status:400});
   }
+  if ((!need && !image) || need.length > 2000) {
+    return Response.json({error:'请上传课表或填写 2,000 字以内的需求。'}, {status:400});
+  }
+
+  const prompt = `结合用户的需求和已知空闲时间，制定一份可调整的一周运动和饮食安排。使用纯文本、换行和数字序号。
+${image ? '先简述课表能确认的空闲时段。看不清的时间请指出并请用户确认，避免占用已知上课时段。' : '没有课表时，请按用户给出的空闲时段安排。若时间未知，给出可调整的建议，不要虚构课表。'}`;
+  const text = `我的需求是：${need || '请根据课表给出适合开始执行的运动与饮食安排。'}`;
+  const messages: AiMessage[] = [
+    { role: 'system', content: prompt },
+    { role: 'user', content: typeof image === 'string' && image
+      ? [{ type:'text', text }, { type:'image_url', image_url:{url:image} }]
+      : text },
+  ];
+  const reply = await completeAi(config.value, messages, {signal:request.signal, maxTokens:2000, temperature:.7});
+  return reply.ok ? Response.json({plan:reply.value}) : aiError(reply);
 }

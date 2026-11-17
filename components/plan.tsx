@@ -1,9 +1,13 @@
 'use client';
 import { useState } from 'react';
+import Image from 'next/image';
+import {photoError, photoTypes} from '@/lib/food-photo';
+import {useAiStatus} from './use-ai-status';
 import { Upload, Calendar, Target, Sparkles, LoaderCircle } from 'lucide-react';
 import { Heading, SectionTitle, IconTile } from './ui';
 
 export function PlanPage() {
+  const ai = useAiStatus('/api/plan');
   const [image, setImage] = useState<string>('');
   const [need, setNeed] = useState('');
   const [plan, setPlan] = useState('');
@@ -11,6 +15,7 @@ export function PlanPage() {
   const [error, setError] = useState('');
 
   async function generate() {
+    if (!ai?.enabled || busy) return;
     setBusy(true);
     setError('');
     setPlan('');
@@ -21,10 +26,10 @@ export function PlanPage() {
         body: JSON.stringify({ image, need })
       });
       const data = await res.json();
-      if (data.plan) setPlan(data.plan);
+      if (res.ok && typeof data.plan === 'string') setPlan(data.plan);
       else setError(data.error || '生成失败');
     } catch {
-      setError('网络请求失败，请检查 API Key 或稍后重试');
+      setError('请求未能连接 FitMate，请检查本地服务。');
     } finally {
       setBusy(false);
     }
@@ -50,6 +55,7 @@ export function PlanPage() {
                 value={need}
                 onChange={e => setNeed(e.target.value)}
                 rows={4}
+                maxLength={2000}
                 style={{ width: '100%', padding: '12px', borderRadius: '8px', border: '1px solid #ddd', resize: 'vertical' }}
               />
             </label>
@@ -60,32 +66,45 @@ export function PlanPage() {
               </div>
               <input
                 type="file"
-                accept="image/*"
+                accept={photoTypes.join(',')}
+                disabled={busy}
                 onChange={(e) => {
                   const file = e.target.files?.[0];
                   if (!file) return;
+                  setError('');
+                  setImage('');
+                  const problem = photoError(file.type, file.size);
+                  if (problem) {
+                    setError(problem);
+                    e.target.value = '';
+                    return;
+                  }
                   const reader = new FileReader();
-                  reader.onloadend = () => setImage(reader.result as string);
+                  reader.onload = () => { if (typeof reader.result === 'string') setImage(reader.result); };
+                  reader.onerror = () => setError('无法读取课表截图，请重新选择。');
                   reader.readAsDataURL(file);
                 }}
                 style={{ padding: '8px', border: '1px dashed #ccc', borderRadius: '8px', width: '100%' }}
               />
               {image && (
                 <div style={{ marginTop: '12px' }}>
-                  <img src={image} alt="课表预览" style={{ height: '100px', borderRadius: '8px', objectFit: 'cover' }} />
+                  <Image src={image} alt="课表预览" unoptimized width={180} height={100} style={{ objectFit:'contain', borderRadius:'8px' }} />
                 </div>
               )}
             </label>
 
+            <p className="field-hint" role="status">{ai === undefined ? '正在检查 AI 配置…' : ai.enabled
+              ? '点击生成后，课表截图和你填写的需求会发给已配置的 AI 服务。'
+              : ai.error}</p>
             <div style={{ marginTop: '24px' }}>
               <button
                 onClick={generate}
-                disabled={busy || (!need && !image)}
+                disabled={!ai?.enabled || busy || (!need.trim() && !image)}
                 className="primary"
                 style={{ width: '100%', display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '8px', padding: '12px' }}
               >
                 {busy ? <LoaderCircle className="spin" size={18} /> : <Sparkles size={18} />}
-                {busy ? 'AI 正在疯狂排课中...' : '开始生成我的专属计划'}
+                {busy ? '正在生成计划…' : '开始生成我的专属计划'}
               </button>
             </div>
             {error && <p className="error" role="alert" style={{ marginTop: '12px' }}>{error}</p>}

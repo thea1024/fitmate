@@ -1,4 +1,6 @@
-import { activities, meals, outfits, rewards, type Award, type Exercise, type ExerciseInput, type Food, type FoodInput, type Nutrition, type Outfit, type Reward, type Save } from './types';
+import {gymExercises} from './exercises';
+import {petProfile} from './pets';
+import { meals, outfits, rewards, type Award, type Exercise, type ExerciseInput, type Food, type FoodInput, type Nutrition, type Outfit, type Reward, type Save } from './types';
 
 export function fresh(): Save { return { version: 1, foods: [], exercises: [], awards: [], outfit: 'none', sleeping: false }; }
 
@@ -51,8 +53,24 @@ export function foodError(input: FoodInput) {
 }
 
 export function exerciseError(input: ExerciseInput) {
-  if (input.activity === '休息日' && input.minutes !== 0) return '休息日无需填写时长。';
-  if (input.activity !== '休息日' && !input.weight && (!Number.isInteger(input.minutes) || input.minutes < 1 || input.minutes > 1440)) return '运动时长应为 1-1,440 分钟之间的整数。';
+  if (typeof input.activity !== 'string' || !input.activity.trim()) return '请选择运动项目。';
+  if (input.activity === '休息日') return input.minutes !== 0 ? '休息日无需填写时长。' : undefined;
+  const activity = gymExercises.find(item => item.name === input.activity);
+  const hasStrengthDetails = (input.weight ?? 0) > 0 || (input.sets ?? 0) > 0 || (input.reps ?? 0) > 0;
+  const canOmitMinutes = activity?.type !== 'cardio' && hasStrengthDetails;
+  if (!isInt(input.minutes,canOmitMinutes ? 0 : 1,1440)) {
+    return canOmitMinutes ? '运动时长应为 0–1,440 分钟之间的整数。' : '请填写 1–1,440 分钟的时长，或填写力量训练的组数、次数与重量。';
+  }
+  if (input.sets !== undefined && !isInt(input.sets,1,1000)) return '组数应为 1–1,000 之间的整数。';
+  if (input.reps !== undefined && !isInt(input.reps,1,10000)) return '次数应为 1–10,000 之间的整数。';
+  if (input.weight !== undefined && (!Number.isFinite(input.weight) || input.weight < 0)) return '请输入有效的重量。';
+  if (input.distance !== undefined && (!Number.isFinite(input.distance) || input.distance <= 0)) return '请输入大于零的距离。';
+}
+
+function equipmentName(value: unknown) {
+  if (typeof value !== 'string') return;
+  const name = value.trim();
+  if (name && name.length <= 80) return name;
 }
 
 export type Mutation = { error: string } | { save: Save; gained: number; leveled: boolean };
@@ -63,7 +81,7 @@ export function putFood(save: Save, input: FoodInput, stamp: Stamp, id?: string)
   if (error) return { error };
   const prev = id ? save.foods.find(r => r.id === id) : undefined;
   if (id && !prev) return { error: '找不到这条饮食记录，请刷新后再试。' };
-  const value: Food = { id: stamp.id, day: stamp.day, at: stamp.at, ...input };
+  const value: Food = { ...input, id: stamp.id, day: stamp.day, at: stamp.at, name: input.name.trim(), estimated: input.estimated === true, nutrition: readNutrition(input.nutrition) };
   if (prev) return { save: { ...save, foods: save.foods.map(r => r.id === id ? { ...value, id: prev.id, day: prev.day, at: prev.at } : r) }, gained: 0, leveled: false };
   if (save.foods.some(f => f.day === value.day && f.name === value.name && f.meal === value.meal && f.kcal === value.kcal && Math.abs(value.at - f.at) < 1500)) return { error: '刚刚已保存相同的一餐。' };
   return award({ ...save, foods: [...save.foods, value], sleeping: false }, 'food', stamp.day, stamp.at);
@@ -79,6 +97,7 @@ export function putExercise(save: Save, input: ExerciseInput, stamp: Stamp, id?:
   const value: Exercise = {
     ...stamp,
     activity: input.activity,
+    equipment: equipmentName(input.equipment ?? (prev?.activity === input.activity ? prev.equipment : undefined)),
     minutes: input.minutes,
     weight: input.weight,
     sets: input.sets,
@@ -117,15 +136,20 @@ export function restore(raw: unknown): { save: Save; repaired: boolean } {
     if (!obj(x) || !validStamp(x)) return;
     const { id, day, at, name, meal, kcal } = x;
     if (typeof name !== 'string' || !name.trim() || name.length > 80 || !meals.includes(meal as Food['meal']) || !isInt(kcal, 0, 20000)) return;
-    return { id, day, at, name: name.trim(), meal: meal as Food['meal'], kcal, estimated: x.estimated === true, nutrition: readNutrition(x.nutrition) };
+    return { id, day, at, name: name.trim(), meal: meal as Food['meal'], kcal, ...(typeof x.weight === 'string' ? {weight:x.weight} : {}), estimated: x.estimated === true, nutrition: readNutrition(x.nutrition) };
   });
   
   const exercises = list(raw.exercises, x => {
     if (!obj(x) || !validStamp(x)) return;
-    const { id, day, at, activity, minutes } = x;
-    // 👈 核心修复：加上 as any
-    if (!activities.includes(activity as any) || !isInt(minutes, activity === '休息日' ? 0 : 1, activity === '休息日' ? 0 : 1440)) return;
-    return { id, day, at, activity: activity as Exercise['activity'], minutes, weight: x.weight as number, sets: x.sets as number, reps: x.reps as number, distance: x.distance as number, kcal: x.kcal as number };
+    const {id, day, at, activity, minutes} = x;
+    if (typeof activity !== 'string' || !activity.trim() || typeof minutes !== 'number') return;
+    const optionalNumber = (value: unknown) => typeof value === 'number' && Number.isFinite(value) ? value : undefined;
+    const entry: Exercise = {
+      id,day,at,activity,minutes,equipment:equipmentName(x.equipment),
+      weight:optionalNumber(x.weight),sets:optionalNumber(x.sets),reps:optionalNumber(x.reps),
+      distance:optionalNumber(x.distance),kcal:optionalNumber(x.kcal),
+    };
+    if (!exerciseError(entry)) return entry;
   });
 
   const awards: Award[] = [];
@@ -135,7 +159,25 @@ export function restore(raw: unknown): { save: Save; repaired: boolean } {
     const kind = a.kind as Reward, key = a.day + slot(kind);
     if (!ledger.has(key)) { ledger.add(key); awards.push({ kind, day: a.day, at: a.at }); }
   }
-  const save: Save = { version: 1, foods, exercises, awards, outfit: 'none', sleeping: raw.sleeping === true };
+  const save: Save = { version: 1, ...(raw.pet === undefined ? {} : {pet: petProfile(raw.pet)}), foods, exercises, awards, outfit: 'none', sleeping: raw.sleeping === true };
+  if (obj(raw.userProfile)) {
+    const { height, targetWeight, weights } = raw.userProfile;
+    if (typeof height === 'number' && Number.isFinite(height) && Array.isArray(weights)) {
+      save.userProfile = {
+        height,
+        targetWeight: typeof targetWeight === 'number' && Number.isFinite(targetWeight) ? targetWeight : undefined,
+        weights: weights.flatMap(w => obj(w) && validDay(w.date) && typeof w.weight === 'number' && Number.isFinite(w.weight)
+          ? [{date:w.date, weight:w.weight}] : []),
+      };
+    }
+  }
+  if (Array.isArray(raw.members)) {
+    save.members = list(raw.members, item => {
+      if (!obj(item) || typeof item.id !== 'string' || typeof item.name !== 'string'
+        || !outfits.some(o => o.id === item.outfit) || !isInt(item.xp,0,Number.MAX_SAFE_INTEGER)) return;
+      return {id:item.id,name:item.name,outfit:item.outfit as Outfit,xp:item.xp};
+    });
+  }
   if (canWear(save, raw.outfit as Outfit)) save.outfit = raw.outfit as Outfit;
   const repaired = save.outfit !== raw.outfit || typeof raw.sleeping !== 'boolean' || foods.length !== (Array.isArray(raw.foods) ? raw.foods.length : -1) || exercises.length !== (Array.isArray(raw.exercises) ? raw.exercises.length : -1) || awards.length !== (Array.isArray(raw.awards) ? raw.awards.length : -1);
   return { save, repaired };

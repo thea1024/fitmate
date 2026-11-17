@@ -3,9 +3,9 @@ import Image from 'next/image';
 import { useEffect, useRef, useState } from 'react';
 import { ImagePlus, LoaderCircle, Sparkles } from 'lucide-react';
 import { photoError, photoTypes, type Estimate } from '@/lib/food-photo';
+import type {ClientAiStatus} from './use-ai-status';
 
-export function FoodPhoto({ onEstimate }: { onEstimate: (results: Estimate[]) => void }) {
-  const [enabled, setEnabled] = useState<boolean>();
+export function FoodPhoto({onEstimate, ai}: {onEstimate: (results: Estimate[]) => void; ai?: ClientAiStatus}) {
   const [file, setFile] = useState<File>();
   const [preview, setPreview] = useState('');
   const [error, setError] = useState('');
@@ -13,17 +13,9 @@ export function FoodPhoto({ onEstimate }: { onEstimate: (results: Estimate[]) =>
   const request = useRef<AbortController>(undefined);
   const objectUrl = useRef('');
 
-  useEffect(() => {
-    const controller = new AbortController();
-    fetch('/api/food', { signal: controller.signal })
-      .then(r => r.ok ? r.json() : { enabled: false })
-      .then(body => setEnabled(body.enabled === true))
-      .catch(() => { if (!controller.signal.aborted) setEnabled(false); });
-    return () => {
-      controller.abort();
-      request.current?.abort();
-      if (objectUrl.current) URL.revokeObjectURL(objectUrl.current);
-    };
+  useEffect(() => () => {
+    request.current?.abort();
+    if (objectUrl.current) URL.revokeObjectURL(objectUrl.current);
   }, []);
 
   function select(next?: File) {
@@ -32,8 +24,9 @@ export function FoodPhoto({ onEstimate }: { onEstimate: (results: Estimate[]) =>
     if (objectUrl.current) URL.revokeObjectURL(objectUrl.current);
     objectUrl.current = '';
 
-    if (next && !next.type.startsWith('image/')) {
-      setError('请选择图片文件');
+    const problem = next && photoError(next.type, next.size);
+    if (problem) {
+      setError(problem);
       setFile(undefined);
       setPreview('');
       return;
@@ -46,7 +39,7 @@ export function FoodPhoto({ onEstimate }: { onEstimate: (results: Estimate[]) =>
   }
 
   async function identify() {
-    if (!file || busy || !enabled) return;
+    if (!file || busy || !ai?.enabled) return;
     request.current?.abort();
     const controller = new AbortController();
     request.current = controller;
@@ -78,9 +71,9 @@ export function FoodPhoto({ onEstimate }: { onEstimate: (results: Estimate[]) =>
       } else {
         setError('没有可用的估计，请手动记录。');
       }
-    } catch (err) {
+    } catch {
       if (!controller.signal.aborted) {
-        setError('识别请求失败，请检查网络或 API Key');
+        setError('请求未能连接 FitMate，仍可手动记录。');
       }
     } finally {
       if (!controller.signal.aborted) setBusy(false);
@@ -89,10 +82,12 @@ export function FoodPhoto({ onEstimate }: { onEstimate: (results: Estimate[]) =>
 
   return <div className="upload">
     <strong><ImagePlus size={16}/> 食物照片（可选）</strong>
-    <p className="field-hint">{enabled===undefined?'正在检查视觉服务…':enabled?'已配置视觉识别。点击识别才会将照片发给配置的服务；结果需核对。':'手动记录模式 · 未配置视觉服务。照片只在本页预览。'}</p>
-    <input type="file" aria-label="选择食物照片" accept="image/*" onChange={e=>{select(e.target.files?.[0]);e.target.value='';}}/>
+    <p className="field-hint" role="status">{ai === undefined ? '正在检查 AI 配置…' : ai.enabled
+      ? '点击识别后，照片才会发给已配置的 AI 服务。请核对识别结果。'
+      : `手动记录模式 · ${ai.error ?? '本机尚未配置 AI。'}`}</p>
+    <input type="file" aria-label="选择食物照片" accept={photoTypes.join(',')} onChange={e=>{select(e.target.files?.[0]);e.target.value='';}}/>
     <p className="field-hint">JPG、PNG 或 WebP，最大 5 MB。照片不会存入日记。</p>
-    {preview && <div className="preview-row"><Image className="upload-preview" src={preview} unoptimized width={68} height={55} alt="所选食物照片" onError={()=>setError('这张照片无法预览，请尝试其他图片。')}/>{enabled&&<button type="button" className="secondary" disabled={busy} onClick={identify}>{busy?<LoaderCircle className="spin" size={16}/>:<Sparkles size={16}/>} {busy?'正在识别…':'识别这张照片'}</button>}<button className="secondary" type="button" onClick={()=>select()}>移除照片</button></div>}
+    {preview && <div className="preview-row"><Image className="upload-preview" src={preview} unoptimized width={68} height={55} alt="所选食物照片" onError={()=>setError('这张照片无法预览，请尝试其他图片。')}/>{ai?.enabled&&<button type="button" className="secondary" disabled={busy} onClick={identify}>{busy?<LoaderCircle className="spin" size={16}/>:<Sparkles size={16}/>} {busy?'正在识别…':'识别这张照片'}</button>}<button className="secondary" type="button" onClick={()=>select()}>移除照片</button></div>}
     {error&&<p className="error" role="alert">{error}</p>}
   </div>;
 }
