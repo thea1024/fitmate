@@ -32,7 +32,7 @@ export type ExerciseInput = {
 export type Exercise = ExerciseInput & { id: string; day: string; at: number };
 export type Award = { kind: Reward; day: string; at: number };
 
-export type FamilyMember = { id: string; name: string; outfit: Outfit; xp: number; };
+export type FamilyMember = { id: string; name: string; outfit: Outfit; xp: number; type?: import('./pets').PetType; };
 
 export type Save = { 
   version: 1;

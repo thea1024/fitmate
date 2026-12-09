@@ -1,2 +1,3 @@
 import {Shell} from '@/components/shell';
-export default function Home(){return <Shell/>;}
+import {CompanionProvider} from '@/components/companion-context';
+export default function Home(){return <CompanionProvider><Shell/></CompanionProvider>;}

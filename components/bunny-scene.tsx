@@ -40,7 +40,6 @@ function Badge({ type, at }: { type: number, at: XYZ }) {
   const isPink = type % 4 === 0;
   const isYellow = type % 4 === 1;
   const isBlue = type % 4 === 2;
-  const isGreen = type % 4 === 3;
   
   const baseColor = isPink ? '#fce7f3' : isYellow ? '#fef9c3' : isBlue ? '#e0f2fe' : '#dcfce7';
   const glowColor = isPink ? '#f472b6' : isYellow ? '#eab308' : isBlue ? '#3b82f6' : '#22c55e';
@@ -280,7 +279,7 @@ function Room({ badgeCount = 0, isGoalReached = false }: { badgeCount?: number, 
   </group>;
 }
 
-function PetCharacter({ type, pose, outfit, reduced, userProfile, targetWeight }: { type: PetType; pose: Pose; outfit: Outfit; reduced: boolean; userProfile?: UserProfile; targetWeight?: number }) {
+function PetCharacter({ type, pose, outfit, reduced, userProfile, targetWeight, position = [0, 0, .2], size = 1, onSelect }: { type: PetType; pose: Pose; outfit: Outfit; reduced: boolean; userProfile?: UserProfile; targetWeight?: number; position?: XYZ; size?: number; onSelect?: () => void }) {
   const root = useRef<Group>(null);
   const head = useRef<Group>(null);
   const ears = useRef<Group>(null);
@@ -366,7 +365,7 @@ function PetCharacter({ type, pose, outfit, reduced, userProfile, targetWeight }
       root.current.rotation.y = MathUtils.damp(root.current.rotation.y, 0.13, 9, dt);
     }
 
-    root.current.scale.y = MathUtils.damp(root.current.scale.y, sleeping ? .73 : 1 + (reduced ? 0 : Math.sin(life * 2.9) * .012), 9, dt);
+    root.current.scale.y = MathUtils.damp(root.current.scale.y, heightScale * (sleeping ? .73 : 1 + (reduced ? 0 : Math.sin(life * 2.9) * .012)), 9, dt);
 
     let headTilt = 0;
     if (eating) headTilt = .12 + Math.sin(t * 21) * .045;
@@ -434,7 +433,9 @@ function PetCharacter({ type, pose, outfit, reduced, userProfile, targetWeight }
   const cheek = isLilac ? '#c98fd6' : type === 'pig' ? '#f3a9aa' : '#f2c4ba';
   const innerEar = isLilac ? '#b36dbf' : '#efaebc'; 
 
-  return <group ref={root} position={[0, 0, .2]} rotation={[0, .13, 0]} scale={[fatFactor, heightScale, fatFactor]}>
+  // Separate layout from animation: idle/roll motion must not pull every pet back to the room center.
+  return <group position={position} scale={size} onClick={onSelect ? event => {event.stopPropagation();onSelect();} : undefined}>
+    <group ref={root} rotation={[0, .13, 0]} scale={[fatFactor, heightScale, fatFactor]}>
     
     {type === 'bunny' ? <Orb at={[.42, .37, -.46]} size={[.29, .27, .25]} color={belly} shadow />
       : <AnimalTail type={type} color={fur} />}
@@ -493,15 +494,16 @@ function PetCharacter({ type, pose, outfit, reduced, userProfile, targetWeight }
     <group ref={spark} position={[0, 1.58, .09]} visible={false}>
       {[[-.99, .13, .02], [.95, .44, -.06], [-.78, .76, .02], [1.08, -.26, .07]].map(([x, y, z], i) => <mesh key={i} position={[x, y, z]} scale={i === 1 ? .13 : .085} rotation={[.3, .2, .2]}><octahedronGeometry /><meshStandardMaterial color={i % 2 ? '#ffc66f' : '#e98caa'} emissive={i % 2 ? '#e6a74e' : '#d26488'} emissiveIntensity={.45} /></mesh>)}
     </group>
+    </group>
   </group>;
 }
-function frameCamera(camera: OrthographicCamera, width: number, height: number) {
+function frameCamera(camera: OrthographicCamera, width: number, height: number, span = 4) {
   camera.position.set(1.45, 3.24, 10);
   camera.lookAt(new Vector3(0, 1.52, 0));
-  camera.zoom = Math.min(width / 4.0, height / 3.99);
+  camera.zoom = Math.min(width / span, height / (span * 3.99 / 4));
   camera.updateProjectionMatrix();
 }
-function Camera() {
+function Camera({ span = 4 }: { span?: number }) {
   const { camera, size } = useThree();
   const firstFrame = useRef(false);
   useFrame(({gl}) => {
@@ -510,13 +512,35 @@ function Camera() {
     requestAnimationFrame(() => gl.domElement.setAttribute('data-rendered','true'));
   });
   useEffect(() => {
-    if (camera instanceof OrthographicCamera) frameCamera(camera, size.width, size.height);
-  }, [camera, size.width, size.height]);
+    if (camera instanceof OrthographicCamera) frameCamera(camera, size.width, size.height, span);
+  }, [camera, size.width, size.height, span]);
   return null;
 }
 
-// 👇 接收 isGoalReached，并传给 Room
-export default function PetScene({ type = 'bunny', pose, outfit, active, reduced, onContextLost, userProfile, targetWeight, badgeCount, isGoalReached }: { type?: PetType; pose: Pose; outfit: Outfit; active: boolean; reduced: boolean; onContextLost: () => void; userProfile?: UserProfile; targetWeight?: number; badgeCount?: number; isGoalReached?: boolean }) {
+// 共享小屋里的小伙伴（演示用：每位好友对应一只真实的 3D 宠物模型）
+export type SceneFriend = { id: string; type?: PetType; outfit?: Outfit; name?: string };
+
+// 根据好友数量排布站位：主角居中略大，好友分列两侧略小；总数越多视野越宽。
+function placeGroup(count: number): { pos: XYZ; size: number }[] {
+  const n = Math.max(1, count);
+  const gap = 1.32;
+  const friends = n - 1;
+  const slots: number[] = [0];
+  for (let i = 0; i < friends; i++) {
+    const step = Math.floor(i / 2) + 1;
+    slots.push(i % 2 === 0 ? step : -step);
+  }
+  return slots.map(slot => ({
+    pos: [slot * gap, 0, slot === 0 ? 0.2 : -0.35] as XYZ,
+    size: slot === 0 ? 1 : 0.78,
+  }));
+}
+
+// 👇 接收 isGoalReached 与好友列表，并传给 Room / 多位 PetCharacter
+export default function PetScene({ type = 'bunny', pose, outfit, active, reduced, onContextLost, userProfile, targetWeight, badgeCount, isGoalReached, friends = [], onSelectFriend }: { type?: PetType; pose: Pose; outfit: Outfit; active: boolean; reduced: boolean; onContextLost: () => void; userProfile?: UserProfile; targetWeight?: number; badgeCount?: number; isGoalReached?: boolean; friends?: SceneFriend[]; onSelectFriend?: (id: string) => void }) {
+  const slots = placeGroup(friends.length + 1);
+  const span = 4 + Math.ceil(friends.length / 2) * 1.1;
+  const idlePose = { motion: 'idle' as const, tick: 0 };
   return <Canvas className="scene-wrap" aria-hidden="true" orthographic shadows dpr={[1, 1.5]} frameloop={active ? 'always' : 'never'}
     gl={{ antialias: true, powerPreference: 'low-power', alpha: false }} camera={{ near: .1, far: 42, position: [1.45, 3.24, 10] }}
     onCreated={({ gl }) => { gl.domElement.addEventListener('webglcontextlost', onContextLost, { once: true }); }}>
@@ -525,7 +549,10 @@ export default function PetScene({ type = 'bunny', pose, outfit, active, reduced
     <directionalLight castShadow position={[-3.8, 6, 4.5]} intensity={2.25} color="#fff0de" shadow-mapSize={[512, 512]} shadow-camera-left={-4.6} shadow-camera-right={4.6} shadow-camera-top={4.5} shadow-camera-bottom={-4.5} shadow-normalBias={.028} shadow-radius={3} />
     <directionalLight position={[2, 3, -2]} intensity={.8} color="#ffe5ec" />
     <Room badgeCount={badgeCount} isGoalReached={isGoalReached} />
-    <PetCharacter key={type} type={type} pose={pose} outfit={outfit} reduced={reduced} userProfile={userProfile} targetWeight={targetWeight} />
-    <Camera />
+    <PetCharacter key={type} type={type} pose={pose} outfit={outfit} reduced={reduced} userProfile={userProfile} targetWeight={targetWeight} position={slots[0].pos} size={slots[0].size} />
+    {friends.map((friend, i) => (
+      <PetCharacter key={friend.id} type={friend.type ?? 'tiger'} pose={idlePose} outfit={friend.outfit ?? 'none'} reduced={reduced} position={slots[i + 1].pos} size={slots[i + 1].size} onSelect={onSelectFriend ? () => onSelectFriend(friend.id) : undefined} />
+    ))}
+    <Camera span={span} />
   </Canvas>;
 }

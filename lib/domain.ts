@@ -1,5 +1,5 @@
 import {gymExercises} from './exercises';
-import {petProfile} from './pets';
+import {isPetType, petProfile} from './pets';
 import { meals, outfits, rewards, type Award, type Exercise, type ExerciseInput, type Food, type FoodInput, type Nutrition, type Outfit, type Reward, type Save } from './types';
 
 export function fresh(): Save { return { version: 1, foods: [], exercises: [], awards: [], outfit: 'none', sleeping: false }; }
@@ -175,7 +175,8 @@ export function restore(raw: unknown): { save: Save; repaired: boolean } {
     save.members = list(raw.members, item => {
       if (!obj(item) || typeof item.id !== 'string' || typeof item.name !== 'string'
         || !outfits.some(o => o.id === item.outfit) || !isInt(item.xp,0,Number.MAX_SAFE_INTEGER)) return;
-      return {id:item.id,name:item.name,outfit:item.outfit as Outfit,xp:item.xp};
+      return {id:item.id,name:item.name,outfit:item.outfit as Outfit,xp:item.xp,
+        ...(isPetType(item.type) ? {type:item.type} : {})};
     });
   }
   if (canWear(save, raw.outfit as Outfit)) save.outfit = raw.outfit as Outfit;

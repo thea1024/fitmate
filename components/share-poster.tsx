@@ -1,15 +1,18 @@
-// @ts-nocheck
 'use client';
 import { useRef, useState } from 'react';
 import html2canvas from 'html2canvas';
 import { Download, Sparkles, X } from 'lucide-react';
-import { getOutfitLabel } from '@/lib/types';
+import type {Save} from '@/lib/types';
+import type {Level} from './home';
+import {usePet} from './pet-context';
+import {pets} from '@/lib/pets';
 
-export function SharePoster({ 
-  isOpen, onClose, save, currentWeight, maxWeight, badgeCount, xp, aiQuote 
-}: { 
-  isOpen: boolean; onClose: () => void; save: any; currentWeight?: number; maxWeight?: number; badgeCount: number; xp: any; aiQuote: string;
+export function SharePoster({
+  isOpen, onClose, currentWeight, maxWeight, badgeCount, xp, aiQuote
+}: {
+  isOpen: boolean; onClose: () => void; save: Save; currentWeight?: number; maxWeight?: number; badgeCount: number; xp: Level; aiQuote: string;
 }) {
+  const pet=usePet();
   const posterRef = useRef<HTMLDivElement>(null);
   const [downloading, setDownloading] = useState(false);
 
@@ -59,9 +62,9 @@ export function SharePoster({
         </div>
 
         <div style={{ marginTop: '16px', display: 'flex', alignItems: 'center', backgroundColor: '#fdf2f8', padding: '12px 16px', borderRadius: '16px', position: 'relative', zIndex: 1 }}>
-          <div style={{ fontSize: '40px', marginRight: '12px' }}>🐰</div>
+          <div style={{ fontSize: '40px', marginRight: '12px' }}>{pets.find(p=>p.id===pet.type)?.icon}</div>
           <div>
-            <div style={{ fontSize: '14px', fontWeight: 'bold', color: '#be185d' }}>糯米 Lv.{xp.level}</div>
+            <div style={{ fontSize: '14px', fontWeight: 'bold', color: '#be185d' }}>{pet.name} Lv.{xp.level}</div>
             <div style={{ fontSize: '12px', color: '#666' }}>正在和你一起变好！</div>
           </div>
           <div style={{ marginLeft: 'auto', backgroundColor: '#be185d', color: '#fff', fontSize: '12px', padding: '4px 12px', borderRadius: '12px' }}>
@@ -71,13 +74,13 @@ export function SharePoster({
 
         <div style={{ marginTop: '20px', padding: '16px', backgroundColor: '#fffbeb', borderRadius: '16px', border: '1px dashed #fcd34d', position: 'relative', zIndex: 1 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#d97706', fontSize: '12px', fontWeight: 'bold', marginBottom: '8px' }}>
-            <Sparkles size={14} /> AI 教练语录
+            <Sparkles size={14} /> 今日鼓励
           </div>
           <div style={{ fontSize: '14px', color: '#4b5563', lineHeight: '1.6' }}>“{aiQuote}”</div>
         </div>
 
         <div style={{ textAlign: 'center', marginTop: '24px', fontSize: '10px', color: '#aaa', position: 'relative', zIndex: 1 }}>
-          长按识别 / 扫码体验 FitMate<br/>
+          记录今天 · 慢慢变好<br/>
           <span style={{ color: '#be185d', fontWeight: 'bold' }}>和你一起，把照顾自己变成可爱的小事</span>
         </div>
       </div>

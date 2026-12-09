@@ -1,8 +1,7 @@
-// @ts-nocheck
 'use client';
 import { useState, type FormEvent } from 'react';
 import { Bike, CalendarDays, Dumbbell, Footprints, Heart, Moon, Pencil, Plus, Trash2, Utensils, Zap } from 'lucide-react';
-import { activities, meals, type Activity, type Exercise, type ExerciseInput, type Food, type FoodInput, type Meal, type Nutrition } from '@/lib/types';
+import { activities, type Activity, type Exercise, type ExerciseInput, type Food, type FoodInput, type Meal, type Nutrition } from '@/lib/types';
 import { Empty, Heading, IconTile, SectionTitle } from './ui';
 import { FoodPhoto } from './food-photo';
 import { useAiStatus } from './use-ai-status';
@@ -19,7 +18,7 @@ function Controls({ name, onEdit, onDelete }: { name: string; onEdit: () => void
     <button type="button" className="icon-button" aria-label={'编辑' + name} onClick={onEdit}><Pencil size={15} /></button><button type="button" className="icon-button" aria-label={'删除' + name} onClick={() => setConfirm(true)}><Trash2 size={15} /></button></>}</div>;
 }
 
-function DayFilter({ days, today, day, onDay }: { days: string[]; today: string; day: string; onDay: (s: string) => void }) {
+function DayFilter({ today, day, onDay }: { days: string[]; today: string; day: string; onDay: (s: string) => void }) {
   return (
     <label className="day-filter" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
       <CalendarDays size={14} /> 查看日期
@@ -125,7 +124,7 @@ export function FoodPage({ foods, today, onSave, onDelete }: { foods: Food[]; on
                 {estimating ? '估算中…' : '⚡ 自动算'}</button></div>
             </label>
           </div>
-          <FoodPhoto key={photoKey} ai={ai} onEstimate={(results: any) => {
+          <FoodPhoto key={photoKey} ai={ai} onEstimate={(results) => {
             if (!results || results.length === 0) return;
             if (results.length === 1) {
               const estimate = results[0];
@@ -138,8 +137,8 @@ export function FoodPage({ foods, today, onSave, onDelete }: { foods: Food[]; on
               setError('');
               return;
             }
-            const confirmAdd = window.confirm(`识别到 ${results.length} 道菜：\n${results.map((r: any) => r.name).join('、')}\n是否一键全部添加？`);
-            if (confirmAdd) { results.forEach((item: any) => { onSave({ name: item.name, weight: String(item.estimatedWeight || ''), meal: meal, kcal: Number(item.kcal), nutrition: item.nutrition, estimated: true }, undefined, day); }); alert('菜品已成功一键添加！'); setPhotoKey(k => k + 1); reset(); }
+            const confirmAdd = window.confirm(`识别到 ${results.length} 道菜：\n${results.map((r) => r.name).join('、')}\n是否一键全部添加？`);
+            if (confirmAdd) { results.forEach((item) => { onSave({ name: item.name, weight: String(item.estimatedWeight || ''), meal: meal, kcal: Number(item.kcal), nutrition: item.nutrition, estimated: true }, undefined, day); }); alert('菜品已成功一键添加！'); setPhotoKey(k => k + 1); reset(); }
           }} />
           {review && <label className="review"><input type="checkbox" checked={false} onChange={() => { setReview(false); setError(''); }} /> 我已核对菜名、份量和热量，可以按实际情况修改。</label>}
           {estimated && <p className="field-hint">热量和营养仅为粗略估计，请根据实际份量、用油和配方核对。{nutritionLabel(nutrition)}</p>}
@@ -239,7 +238,7 @@ export function ExercisePage({ exercises, today, onSave, onDelete }: { exercises
         <SectionTitle title={day === today ? '今日活动' : '活动记录'} detail={`${visible.length} 条 · ${totalMinutes} 分钟 · 消耗 ${totalKcal} 千卡`} />
         <DayFilter days={exercises.map(r => r.day)} today={today} day={day} onDay={setDate} />
         {visible.length === 0 ? (<Empty icon={<Footprints size={20} />} title="今天的故事还没写下" description="记一次运动，或告诉糯米今天是休息日。" />) : (
-          <ul className="record-list">{visible.map(r => { const Icon = activityIcons[activities.indexOf(r.activity)] || Dumbbell; return (<li className="record" key={r.id}><IconTile tone={r.activity === '休息日' ? 'lilac' : 'green'}><Icon size={15} /></IconTile><span className="record-name"><strong>{r.activity}</strong><small>{time(r.at)}{r.equipment ? ` · 器械：${r.equipment}` : ''}{r.activity !== '休息日' && (<>{r.weight ? ` · ${r.weight}kg` : ''}{r.sets ? ` · ${r.sets}组` : ''}{r.reps ? ` · ${r.reps}次` : ''}{r.distance ? ` · ${r.distance}km` : ''}{r.minutes ? ` · ${r.minutes}分钟` : ''}{r.kcal ? ` · 🔥${r.kcal}千卡` : ''}</>)}</small></span><Controls name={r.activity} onEdit={() => { setEdit(r.id); setActivity(r.activity); setMinutes(r.minutes ? String(r.minutes) : ''); setWeight(r.weight ? String(r.weight) : ''); setSets(r.sets ? String(r.sets) : ''); setReps(r.reps ? String(r.reps) : ''); setDistance(r.distance ? String(r.distance) : ''); const matchedEx = gymExercises.find(e => e.name === r.activity); if (matchedEx) setSelectedType(matchedEx.type); setError(''); }} onDelete={() => { onDelete(r.id); if (edit === r.id) reset(); }} /></li>); })}</ul>
+          <ul className="record-list">{visible.map(r => { const Icon = activityIcons[activities.findIndex(item => item === r.activity)] || Dumbbell; return (<li className="record" key={r.id}><IconTile tone={r.activity === '休息日' ? 'lilac' : 'green'}><Icon size={15} /></IconTile><span className="record-name"><strong>{r.activity}</strong><small>{time(r.at)}{r.equipment ? ` · 器械：${r.equipment}` : ''}{r.activity !== '休息日' && (<>{r.weight ? ` · ${r.weight}kg` : ''}{r.sets ? ` · ${r.sets}组` : ''}{r.reps ? ` · ${r.reps}次` : ''}{r.distance ? ` · ${r.distance}km` : ''}{r.minutes ? ` · ${r.minutes}分钟` : ''}{r.kcal ? ` · 🔥${r.kcal}千卡` : ''}</>)}</small></span><Controls name={r.activity} onEdit={() => { setEdit(r.id); setActivity(r.activity); setMinutes(r.minutes ? String(r.minutes) : ''); setWeight(r.weight ? String(r.weight) : ''); setSets(r.sets ? String(r.sets) : ''); setReps(r.reps ? String(r.reps) : ''); setDistance(r.distance ? String(r.distance) : ''); const matchedEx = gymExercises.find(e => e.name === r.activity); if (matchedEx) setSelectedType(matchedEx.type); setError(''); }} onDelete={() => { onDelete(r.id); if (edit === r.id) reset(); }} /></li>); })}</ul>
         )}
       </section>
       <EquipmentEntry onSave={entry => {

@@ -5,7 +5,10 @@ import {usePet} from './pet-context';
 import {pets} from '@/lib/pets';
 import {PetStage} from './pet-stage';
 import type {Motion, Outfit, Save} from '@/lib/types';
-import {useState, type ReactNode} from 'react';
+import {useCompanions} from './companion-context';
+import {FriendDayDialog} from './companion-ui';
+import {FamilyShare} from './family-share';
+import {useEffect,useState, type ReactNode} from 'react';
 import { ProfileModal } from './profile-modal';
 import { SharePoster } from './share-poster'; // 👈 引入海报组件
 
@@ -19,6 +22,13 @@ type HomeProps = {
 
 export function Home({go, pose, outfit, sleeping, bubble, xp, foodDone, moveDone, careDone, dayLabel, onAction, save, petPicker}:HomeProps) {
   const pet=usePet();
+  const companions=useCompanions();
+  const [mode,setMode]=useState<'solo'|'friends'>('solo');
+  useEffect(()=>{const frame=requestAnimationFrame(()=>{try{if(sessionStorage.getItem('fitmate.house.mode')==='friends')setMode('friends');}catch{}});return ()=>cancelAnimationFrame(frame);},[]);
+  function chooseMode(next:'solo'|'friends'){setMode(next);try{sessionStorage.setItem('fitmate.house.mode',next);}catch{}}
+  const [selectedFriendId,setSelectedFriendId]=useState<string>();
+  const selectedFriend=companions.state?.friends.find(friend=>friend.id===selectedFriendId);
+  const friends=mode==='friends'?(companions.state?.friends??[]).map(friend=>({id:friend.id,name:friend.name,type:friend.pet.type,outfit:friend.outfit})):[];
   const [showProfile, setShowProfile] = useState<boolean>();
   const [showPoster, setShowPoster] = useState(false); // 👈 控制海报弹窗的状态
   const [selectedDate, setSelectedDate] = useState('');
@@ -45,9 +55,13 @@ export function Home({go, pose, outfit, sleeping, bubble, xp, foodDone, moveDone
     <div className="home-grid">
       <section className="card room-card" aria-label="伙伴小屋">
         <div className="room-heading"><div><div className="room-kicker"><span/> {pet.name}的房间</div><h2>伙伴小屋</h2></div><div className="room-tools"><span className="live-pill"><span/> {sleeping?'休息中':'在小屋'}</span>{petPicker}</div></div>
+        <div className="room-mode-bar"><div className="room-mode" aria-label="小屋模式">
+          <button type="button" aria-pressed={mode==='solo'} onClick={()=>chooseMode('solo')}>单人小屋</button>
+          <button type="button" aria-pressed={mode==='friends'} onClick={()=>chooseMode('friends')}>好友小屋{companions.state?.friends.length?` · ${companions.state.friends.length}`:''}</button>
+        </div><span>{mode==='solo'?'留一点时间给自己':'点点好友宠物，看看搭子的今天'}</span></div>
         
         <PetStage 
-          key={`pet-${currentWeight || 'none'}-${badgeCount}-${isGoalReached}`} 
+          key={`pet-${currentWeight || 'none'}-${badgeCount}-${isGoalReached}`}
           pose={pose} 
           outfit={outfit} 
           onPet={()=>onAction('pet')} 
@@ -56,6 +70,8 @@ export function Home({go, pose, outfit, sleeping, bubble, xp, foodDone, moveDone
           targetWeight={currentWeight} 
           badgeCount={badgeCount} 
           isGoalReached={isGoalReached} 
+          friends={friends}
+          onSelectFriend={setSelectedFriendId}
         />
         
         <div className="action-bar">
@@ -109,10 +125,12 @@ export function Home({go, pose, outfit, sleeping, bubble, xp, foodDone, moveDone
         </section>
       </aside>
     </div>
+    {mode==='friends'&&<FamilyShare key={`sharing-${companions.state?.me.id??'personal'}`}/>}
+    <FriendDayDialog key={`friend-${companions.state?.me.id??'personal'}-${selectedFriendId??''}`} friend={selectedFriend} onClose={()=>setSelectedFriendId(undefined)}/>
     {/* 👇 挂载体重弹窗 */}
     <ProfileModal 
       save={save} 
-      isOpen={showProfile ?? !save.userProfile}
+      isOpen={showProfile===true}
       onClose={() => setShowProfile(false)} 
       currentViewDate={viewDate}
       onSelectDate={setSelectedDate}

@@ -82,6 +82,27 @@ test('pet selection survives restore without changing records or shared growth',
   assert.equal(restore({...selected,pet:{type:'invalid',name:''}}).save.pet?.type,'bunny');
 });
 
+test('shared-house pets survive reload and removal without changing the owner records',()=>{
+  const first=success(putFood(fresh(),meal,stamp('owner-food')));
+  const members=[
+    {id:'friend-tiger',name:'布丁虎',type:'tiger' as const,outfit:'none' as const,xp:0},
+    {id:'friend-pig',name:'好友小猪',type:'pig' as const,outfit:'bow' as const,xp:40},
+    {id:'legacy-friend',name:'老朋友',outfit:'none' as const,xp:0},
+  ];
+  const restored=restore(JSON.parse(JSON.stringify({...first.save,members}))).save;
+  assert.deepEqual(restored.members,members);
+  assert.deepEqual(restored.foods,first.save.foods);
+  assert.deepEqual(restored.awards,first.save.awards);
+  const removed=restore({...restored,members:restored.members?.filter(member=>member.id!=='friend-tiger')}).save;
+  assert.equal(removed.members?.length,2);
+  assert.equal(removed.members?.some(member=>member.id==='friend-tiger'),false);
+  assert.deepEqual(removed.foods,first.save.foods);
+  assert.equal(progress(removed).total,progress(first.save).total);
+  const invalid=restore({...restored,members:[{...members[0],type:'unknown'},members[0],null]}).save;
+  assert.equal(invalid.members?.length,1);
+  assert.equal(invalid.members?.[0].type,undefined);
+});
+
 test('an equipment strength set with no recorded duration survives reload and editing',()=>{
   const result = success(putExercise(fresh(),{
     activity:'坐姿推胸机',equipment:'坐姿推胸器',sets:3,reps:12,minutes:0,

@@ -1,5 +1,4 @@
 'use client';
-// @ts-nocheck
 import { PlanPage } from './plan';
 import { ChatBox } from './chat';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
@@ -10,6 +9,9 @@ import { ExercisePage, FoodPage } from './records';
 import {PetContext} from './pet-context';
 import {PetPicker} from './pet-picker';
 import {petProfile} from '@/lib/pets';
+import {DemoSwitcher} from './companion-ui';
+import {useCompanions} from './companion-context';
+import {companionDay} from '@/lib/companions';
 import { PetStage } from './pet-stage';
 import { award, canWear, dayKey, hasReward, progress, putExercise, putFood, type Mutation } from '@/lib/domain';
 import { repository } from '@/lib/repository';
@@ -66,9 +68,11 @@ function awardText(gained: number, level?: number) {
 }
 
 export function Shell() {
+  const companions=useCompanions();
   const { tab, go } = useTab();
   const { save, notice } = useSyncExternalStore(repository.subscribe, repository.read, repository.serverSnapshot);
-  const today = useSyncExternalStore(subscribeDay, dayKey, noDay);
+  const localDay = useSyncExternalStore(subscribeDay, dayKey, noDay);
+  const today = companions.state?companionDay():localDay;
   const [scene, setScene] = useState<{ pose: Pose; bubble: string }>();
   const [feedback, setFeedback] = useState<Feedback>();
   const sequence = useRef(0);
@@ -124,7 +128,7 @@ export function Shell() {
     }
 
     const at = Date.now();
-    const result = award({ ...latest, sleeping: false }, 'care', dayKey(new Date(at)), at);
+    const result = award({ ...latest, sleeping: false }, 'care', today||dayKey(new Date(at)), at);
     repository.write(result.save);
     const level = result.leveled ? progress(result.save).level : undefined;
 
@@ -145,7 +149,7 @@ export function Shell() {
 
   function stamp(customDay?: string) {
     const now = new Date();
-    return { id: crypto.randomUUID(), day: customDay || dayKey(now), at: now.getTime() };
+    return { id: crypto.randomUUID(), day: customDay || today || dayKey(now), at: now.getTime() };
   }
 
   function apply(result: Mutation, id: string | undefined, motion: Motion, message: string, reply: string) {
@@ -158,13 +162,13 @@ export function Shell() {
 
   // 👇 核心修复：补全了 id 参数，并补齐了 5 个参数
   function saveFood(input: FoodInput, id?: string, customDay?: string) {
-    return apply(putFood(repository.read().save, input, stamp(customDay) as any, id), id, 'eat', '饮食已记录', '你已经记录了一餐');
+    return apply(putFood(repository.read().save, input, stamp(customDay), id), id, 'eat', '饮食已记录', '你已经记录了一餐');
   }
   
   // 👇 核心修复：补全了 id 参数，并补齐了 5 个参数
   function saveMove(input: ExerciseInput, id?: string, customDay?: string) {
     const rest = input.activity === '休息日';
-    return apply(putExercise(repository.read().save, input, stamp(customDay) as any, id), id, rest ? 'sleep' : 'celebrate', '运动已记录', '你已经记录了一次运动');
+    return apply(putExercise(repository.read().save, input, stamp(customDay), id), id, rest ? 'sleep' : 'celebrate', '运动已记录', '你已经记录了一次运动');
   }
 
   function remove(type: 'foods' | 'exercises', id: string) {
@@ -194,6 +198,7 @@ export function Shell() {
 
   return (
     <PetContext.Provider value={pet}><div data-theme={pet.type}><Frame tab={tab} go={go}>
+      <DemoSwitcher/>
       {notice && <p className="notice" role="alert">{notice}</p>}
       
       {tab === 'home' && <Home go={go} pose={pose} outfit={save.outfit} sleeping={save.sleeping} bubble={bubble} xp={xp} foodDone={hasReward(save.awards, 'food', today)} moveDone={hasReward(save.awards, 'exercise', today)} careDone={hasReward(save.awards, 'care', today)} dayLabel={dayLabel} onAction={act} save={save}
@@ -204,13 +209,13 @@ export function Shell() {
         }} />}
       />}
       
-      {tab === 'food' && <FoodPage foods={save.foods} today={today} onSave={saveFood} onDelete={id => remove('foods', id)} />}
+      {tab === 'food' && <FoodPage key={companions.state?.me.id??'personal'} foods={save.foods} today={today} onSave={saveFood} onDelete={id => remove('foods', id)} />}
       
-      {tab === 'move' && <ExercisePage exercises={save.exercises} today={today} onSave={saveMove} onDelete={id => remove('exercises', id)} />}
+      {tab === 'move' && <ExercisePage key={companions.state?.me.id??'personal'} exercises={save.exercises} today={today} onSave={saveMove} onDelete={id => remove('exercises', id)} />}
       
       {tab === 'plan' && <PlanPage />}
       
-      {tab === 'growth' && <Growth xp={xp} save={save} onOutfit={dress} />}
+      {tab === 'growth' && <Growth key={companions.state?.me.id??'personal'} xp={xp} save={save} onOutfit={dress} />}
 
       {feedback && (
         <div className="feedback">

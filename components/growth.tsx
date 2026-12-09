@@ -3,7 +3,7 @@ import {Gift, Heart, LockKeyhole, Sparkles, Ribbon, Check, Footprints, Utensils,
 import {Heading, SectionTitle, Meter, IconTile, Empty} from './ui';
 import {outfits, rewards, rewardLabels, type Outfit, type Save} from '@/lib/types';
 import type {Level} from './home';
-import {FamilyShare, type FamilyInvite} from './family-share';
+import {FamilyShare} from './family-share';
 import {repository} from '@/lib/repository';
 import {usePet} from './pet-context';
 import {dayKey, hasReward} from '@/lib/domain';
@@ -23,19 +23,6 @@ export function Growth({xp,save,onOutfit}:{xp:Level;save:Save;onOutfit:(outfit:O
   const nextOutfit = outfits.find(item => xp.level < item.level);
   const history = awards.slice(-20).reverse();
   const petName = pet.type === 'bunny' && pet.name === '糯米兔' ? '糯米' : pet.name;
-
-  function handleMerge(friend: FamilyInvite) {
-    const current = repository.read().save;
-    const foods = [...current.foods];
-    const exercises = [...current.exercises];
-    for (const item of friend.foods) if (!foods.some(food => food.id === item.id)) foods.push(item);
-    for (const item of friend.exercises) if (!exercises.some(exercise => exercise.id === item.id)) exercises.push(item);
-    const members = [...(current.members ?? [])];
-    if (!members.some(member => member.name === friend.name)) {
-      members.push({id:crypto.randomUUID(),name:friend.name,outfit:friend.outfit,xp:friend.xp});
-    }
-    repository.write({...current,foods,exercises,members});
-  }
 
   function unlockForTesting() {
     const current = repository.read().save;
@@ -115,7 +102,7 @@ export function Growth({xp,save,onOutfit}:{xp:Level;save:Save;onOutfit:(outfit:O
         </div>
       </section>
 
-      <FamilyShare save={save} onMerge={handleMerge}/>
+      <FamilyShare/>
     </div>
   </>;
 }
