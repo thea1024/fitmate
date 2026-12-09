@@ -4,13 +4,19 @@
 
 **当前状态：本地可运行原型。好友功能使用两个明确标注的虚构演示账号与 SQLite 数据库，不是公开注册或云端账号服务。个人存档保持在本地，和演示数据分开保存。**
 
+![好友小屋实际界面](docs/screenshots/friend-house.png)
+
+截图使用虚构演示数据。
+
 ## 安装与启动
 
-需要 Git、Node.js 22.13 或更高版本和 npm。团队建议使用 **Node.js 24**，与 CI 一致。获得私有仓库权限后，从 GitHub 复制仓库地址并克隆；已在本地有项目时，直接在 VS Code 打开项目目录即可。
+需要 Git、Node.js 22.13 或更高版本和 npm。团队建议使用 **Node.js 24**，与 CI 一致。仓库已公开，可直接克隆；已在本地有项目时，直接打开项目目录即可。
 
 在项目根目录（含 `package.json`）的终端运行：
 
 ```bash
+git clone https://github.com/thea1024/fitmate.git
+cd fitmate
 node -v
 npm -v
 npm ci
@@ -51,7 +57,7 @@ npm run dev
 课表识别、食物照片识别、热量估算和聊天共用一套服务端配置。`.env.local` 被 Git 忽略，拉取代码只会得到模板。团队成员可各自配置自己的密钥，部署环境则在对应平台配置。
 
 1. 如果项目根目录还没有 `.env.local`，运行 `cp .env.example .env.local`。模板填的是硅基流动（SiliconFlow）的接口地址 `https://api.siliconflow.cn/v1` 和图文模型 `Qwen/Qwen3-VL-8B-Instruct`，文本、图片输入共用一套配置。
-2. 在[硅基流动控制台](https://cloud.siliconflow.cn/)创建 API 密钥，填到 `.env.local` 的 `FITMATE_VISION_API_KEY=` 后面。密钥只保存在服务端。**视觉模型按量计费，账户需有余额**（少量即可，例如 10 元可演示很多次）；智谱 `glm-4.6v-flash` 虽免费，但高峰期常年限流（错误码 1305），不推荐演示使用。
+2. 在[硅基流动控制台](https://cloud.siliconflow.cn/)创建 API 密钥，填到 `.env.local` 的 `FITMATE_VISION_API_KEY=` 后面。密钥只保存在服务端。模型是否可用、额度与计费以供应商控制台为准；遇到限流时仍可使用手动记录。
 3. 重启 `npm run dev`，刷新「计划」或「饮食」页。页面能检查配置是否齐全。可运行 `bash verify-api.sh` 一键自检密钥、模型和视觉识别是否打通。
 
 需要换供应商时，将 `FITMATE_VISION_BASE_URL` 和 `FITMATE_VISION_MODEL` 一起换为对应的 Chat Completions 兼容地址与视觉模型。远程服务须使用 HTTPS。本机 Ollama 等环回地址可留空密钥。
